@@ -262,23 +262,17 @@ The final research report should explain why the constraints were introduced, ho
 
 Experimental results must not be presented without appropriate methodological and theoretical context.
 
-## 10. Current Project Status
+## 10. Project Status
 
-The research proposal has been approved to proceed.
+Consult `docs/STATUS.md` at the beginning of each development session
+to understand the current research progress, active phase, open
+decisions, and blockers.
 
-The project is currently in its initial implementation stage. Experimental feasibility has not yet been established.
+Update `docs/STATUS.md` when a research milestone is completed,
+a major decision is made, or a blocker is identified or resolved.
 
-Development roadmap:
+Use GitHub Issues and Pull Requests for individual tasks and
+technical discussions.
 
-1. Implement and verify the SHA-256 reference implementation.
-2. Reproduce known literature collision vectors.
-3. Specify and validate differential constraint groups A, B, and C.
-4. Establish the CNF encoding and SAT collision search pipeline.
-5. Validate the end-to-end search and verification process.
-6. Conduct preliminary experiments.
-7. Finalize experimental parameters.
-8. Conduct controlled experiments and analyze the results.
-
-The current development priority is the SHA-256 reference implementation.
-
-Follow the specific task provided by the user rather than attempting to complete the entire roadmap in a single session.
+Follow the specific task provided by the user rather than attempting
+to complete the entire roadmap in a single session.

@@ -1,0 +1,335 @@
+% !TeX program = xelatex
+% Overleaf: Menu -> Compiler -> XeLaTeX
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[top=2.6cm,bottom=2.4cm,left=2.4cm,right=2.4cm,headheight=15pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[many]{tcolorbox}
+\usepackage[unicode,colorlinks=true,linkcolor=ink,urlcolor=accent,
+            pdftitle={資安研究專題｜研究提案}]{hyperref}
+\usepackage{microtype}
+\usepackage{needspace}
+
+% ---------- 字型（Overleaf 有 Noto CJK；沒有就退回 Fandol） ----------
+\IfFontExistsTF{Noto Serif CJK TC}{\setCJKmainfont{Noto Serif CJK TC}}{\setCJKmainfont{FandolSong-Regular}[BoldFont=FandolSong-Bold]}
+\IfFontExistsTF{Noto Sans CJK TC}{\setCJKsansfont{Noto Sans CJK TC}}{\setCJKsansfont{FandolHei-Regular}[BoldFont=FandolHei-Bold]}
+\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{DejaVu Serif}}
+\IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{\setsansfont{DejaVu Sans}}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}[Scale=0.88]}{}
+
+% ---------- 色彩（純灰階；要換色只需改這幾行） ----------
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{accent}{HTML}{4A4A4A}
+\definecolor{note}{HTML}{4A4A4A}
+\definecolor{soft}{HTML}{F4F4F4}
+\definecolor{hdfill}{HTML}{DEDEDE}
+
+% ---------- 版面 ----------
+\setlength{\parindent}{2em}
+\setlength{\parskip}{.3em}
+\linespread{1.12}
+\setlist[itemize]{leftmargin=2.2em,topsep=.25em,itemsep=.15em,label={\color{accent}\textbullet}}
+\setlist[enumerate]{leftmargin=2.3em,topsep=.25em,itemsep=.15em,label={\color{accent}\arabic*.}}
+\setcounter{secnumdepth}{2}
+\emergencystretch=2em
+\renewcommand{\arraystretch}{1.3}
+
+% ---------- 標題 ----------
+\titleformat{\section}
+  {\sffamily\bfseries\Large\color{ink}}{\thesection}{.7em}{}[{\color{ink!35}\titlerule[.8pt]}]
+\titleformat{\subsection}
+  {\sffamily\bfseries\large\color{accent}}{\thesubsection}{.6em}{}
+\titlespacing*{\section}{0pt}{1.6em}{.7em}
+\titlespacing*{\subsection}{0pt}{1.1em}{.4em}
+
+% ---------- 頁首頁尾 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{ink!70}資安研究專題｜研究提案}
+\fancyhead[R]{\small\sffamily\color{ink!70}Reduced-Round SHA-256 SAT 碰撞搜尋}
+\fancyfoot[C]{\small\sffamily\color{ink!70}\thepage}
+\renewcommand{\headrulewidth}{.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ink!35}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+% ---------- 方框 ----------
+\newtcolorbox{callout}{enhanced,breakable,colback=soft,colframe=soft,boxrule=0pt,arc=0pt,
+  borderline west={3pt}{0pt}{accent},left=10pt,right=8pt,top=5pt,bottom=5pt,
+  before skip=.6em,after skip=.6em}
+\newtcolorbox{statusbox}{enhanced,breakable,colback=soft,colframe=soft,boxrule=0pt,arc=0pt,
+  borderline west={3pt}{0pt}{note},left=10pt,right=8pt,top=5pt,bottom=5pt,
+  before skip=.8em,after skip=.8em}
+
+% ---------- 表格 ----------
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hd}[1]{\textcolor{black}{\sffamily\bfseries #1}}
+\newcommand{\tablestyle}{\footnotesize\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.35}\rowcolors{2}{white}{soft}}
+
+% ====== 組員資料 ======
+\newcommand{\memberOneName}{顏端廷}
+\newcommand{\memberOneEmail}{-}
+\newcommand{\memberTwoName}{楊立宇}
+\newcommand{\memberTwoEmail}{-}
+\newcommand{\memberThreeName}{周均翰}
+\newcommand{\memberThreeEmail}{-}
+% =====================
+
+\begin{document}
+
+% ================= 封面標題區 =================
+\begin{center}
+{\color{ink}\rule{\linewidth}{1.8pt}}\\[1.1em]
+{\sffamily\bfseries\fontsize{22}{28}\selectfont\color{ink} 資安研究專題｜研究提案\par}
+\vspace{.9em}
+{\sffamily\bfseries\Large 差分約束類型與組合對 Reduced-Round SHA-256\\[.25em]
+SAT 碰撞搜尋效率之影響\par}
+\vspace{.6em}
+{\small\itshape\color{black!70} Effects of Differential Constraint Types and Combinations\\
+on SAT-Based Collision Search for Reduced-Round SHA-256\par}
+\vspace{.9em}
+{\color{ink}\rule{\linewidth}{.6pt}}\\[1em]
+{\small
+\begin{tabular}{@{}>{\sffamily\bfseries}l l l@{}}
+\rowcolor{hdfill}\hd{組員} & \hd{姓名} & \hd{Email} \\
+\rowcolor{white}組員 1 & \memberOneName & \texttt{\memberOneEmail} \\
+\rowcolor{soft}組員 2 & \memberTwoName & \texttt{\memberTwoEmail} \\
+\rowcolor{white}組員 3 & \memberThreeName & \texttt{\memberThreeEmail} \\
+\end{tabular}}
+\end{center}
+
+\begin{statusbox}
+\small\textbf{\sffamily 狀態：}提案版本，供指導老師確認研究方向與規模。可行性測試尚未開始，文中「待確認」項目會在前期階段逐項驗證。
+\end{statusbox}
+
+% ================= 1 =================
+\section{研究背景與動機}
+
+SHA-256 的完整 64 步版本目前仍未被攻破，研究重心多放在 \textbf{reduced-round（步數縮減）版本}，藉此理解哪些攻擊手法有效。近年有兩條相關路線：
+
+\begin{itemize}
+\item \textbf{差分密碼分析：}先找出一條「差分路徑」，描述兩組訊息在每一步的差異應如何演變，再找出符合路徑的實際訊息。
+\item \textbf{SAT 密碼分析：}把雜湊函數編碼成布林公式（CNF），交給 SAT Solver 搜尋解。
+\end{itemize}
+
+兩者可以結合：把差分路徑的部分資訊當作額外約束加入 SAT 問題，以引導搜尋。Sanadhya 與 Sarkar（2008）提供具體差分路徑與輔助條件；Alamgir 等（2024）利用差分資訊與 programmatic SAT 改善求解；Davydov 等（2025）展示少量靜態差分限制即可改變求解時間。然而，在\textbf{本研究選定的 18-step 標準 IV 模型及編碼設定下}，不同類型的靜態約束與其組合仍值得進行系統性量測。本專題即以此為比較主題，不預設加上更多限制就一定更快。
+
+% ================= 2 =================
+\section{研究問題與目標}
+
+\textbf{核心問題}
+\begin{callout}
+在固定碰撞模型、步數與 CNF 編碼下，取自同一條文獻差分路徑的 A／B／C 約束及其組合，如何影響 SAT Solver 找到碰撞的效率與穩定性？
+\end{callout}
+
+\textbf{具體目標}
+\begin{enumerate}
+\item 重現 18-step 標準 IV 的文獻碰撞，並以獨立的 SHA-256 實作驗證。
+\item 建立可獨立開關差分約束的 SAT／CNF 碰撞搜尋流程。
+\item 完成八種約束組合的多 seeds 量測，並分析各類約束的效果與交互作用。
+\end{enumerate}
+
+\textbf{研究定位：}重現既有研究成果，再加上自行設計的系統化比較實驗。優先追求實作正確性、可重現性、完整的實驗資料與合理的結果分析；\textbf{不以提出新差分路徑、突破已知最高攻擊步數，或發現普遍性規律為目標。}
+
+% ================= 3 =================
+\section{實驗設計}
+
+\subsection{固定條件}
+
+\begin{itemize}
+\item \textbf{步數：18 steps。}Sanadhya 與 Sarkar（2008）在 18 步提供差分路徑（Table 1）、輔助條件（Table 2）及實際碰撞訊息（Tables 3、4）；該篇的 19～23 步僅提供線性化差分路徑，未提供同等形式的 Table 2 輔助條件，因此本研究優先聚焦 18 步。Davydov 等（2025）也曾在特定設定下於 18 步完成 SAT 碰撞搜尋，提供初步可行性依據；執行成本仍需實測。
+\item \textbf{模型：}標準固定 IV、單一 512-bit 訊息區塊的壓縮函數碰撞。若文獻路徑只適用於 free-start／semi-free-start，需重新界定模型，且不得與固定 IV 結果直接比較。
+\item \textbf{約束來源：}A、B 取自 Table 1，C 取自 Table 2，均對應同一條文獻中的 18 步差分路徑；各組僅固定約束來源，並不保證所求碰撞均遵循完整路徑。無路徑約束的組別仍使用相同的基礎碰撞模型；各組固定 IV、碰撞定義、SAT 編碼及計算資源限制。
+\item \textbf{運算資源：}以一般個人電腦為前提，因此步數限定在 18 步；Kissat 版本與硬體規格於實作時記錄。
+\item \textbf{求解目標：}找出兩組不同的 512-bit 訊息區塊 $M\neq M'$，使 18 步後的壓縮函數輸出相同。$H_{18}$ 指 18 步後的八個工作暫存器輸出；由於兩份訊息使用同一個固定 IV，是否加入最後的 IV feed-forward 不影響碰撞等式。本研究不包含一般 SHA-256 訊息雜湊的 padding 流程：
+\end{itemize}
+
+\begin{equation*}
+H_{18}(M)=H_{18}(M')
+\end{equation*}
+
+\subsection{約束分組}
+
+將同一文獻路徑提供的「可選提示」依來源與性質分為三類。這是\textbf{操作性分類}，不假設各類條件在邏輯上完全獨立。本文的差分均指 XOR 差分，例如 $\Delta W_i=W_i\oplus W_i'$、$\Delta a_i=a_i\oplus a_i'$、$\Delta e_i=e_i\oplus e_i'$；撇號表示第二份訊息及其對應內部狀態。位元索引依原文約定，轉錄時另行核對。
+
+\begin{center}
+\tablestyle
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.15\linewidth}>{\raggedright\arraybackslash}p{.22\linewidth}>{\raggedright\arraybackslash}p{.16\linewidth}Y@{}}
+\rowcolor{hdfill}\hd{組別} & \hd{內容} & \hd{文獻來源} & \hd{說明} \\
+\textbf{A} 訊息差分 & 各步訊息字的 $\Delta W$ & Table 1 的 $\Delta W$ 欄 & 涵蓋第 0--17 步；$W_{16}$、$W_{17}$ 由訊息排程產生。本路徑中其零差分已被前 16 字的指定條件隱含，仍保留於 A 的完整定義。 \\
+\textbf{B} 內部狀態差分 & 各步的 $\Delta a$、$\Delta e$ & Table 1 的 $\Delta a$、$\Delta e$ 欄 & $\Delta b$、$\Delta c$、$\Delta d$ 由先前步驟的 $\Delta a$ 延遲傳遞；$\Delta f$、$\Delta g$、$\Delta h$ 同理由 $\Delta e$ 傳遞。固定 IV 下初始差分為 $0$。 \\
+\textbf{C} 輔助條件 & $f_{\mathrm{MAJ}}$／$f_{\mathrm{IF}}$ 行為條件，及針對 $a$、$e$ 暫存器與訊息位元的值條件（含進位相關條件） & Table 2 & \textbf{原文條件逐條轉錄，不改寫、不新增、不挑選} \\
+\end{tabularx}
+\end{center}
+
+\textbf{關於 C 的性質：}Table 2 的條件旨在提高訊息遵循差分路徑的機率，作者未宣稱其足以保證碰撞；亦不可直接當成所有碰撞的必要條件。因此 C 定義為\textbf{選定的啟發式條件集合}。加入 C 可能縮小可行解空間，也可能在特定 A／B 配置下帶入部分冗餘條件；兩者都不能事先認定。在 C 之下得到 UNSAT，只代表該組約束下無解，不代表 18-step 碰撞不存在。
+
+\textbf{轉錄注意：}Table 2 含有取反符號與 bit 位置標註，從 PDF 擷取文字時容易遺失。轉錄必須對照原始 PDF，並與已知碰撞向量交叉驗證。模型中有 $M$ 與 $M'$ 兩份拷貝，每條條件須標明作用於 $M$、$M'$ 或兩者。
+
+\Needspace{14\baselineskip}
+\subsection{八種組合（主要設計）}
+
+每類約束各自「加入／不加入」，形成 $2^3=8$ 種組合：
+
+\begin{center}
+\tablestyle
+\begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{.11\linewidth}>{\centering\arraybackslash}p{.05\linewidth}>{\centering\arraybackslash}p{.05\linewidth}>{\centering\arraybackslash}p{.05\linewidth}Y@{}}
+\rowcolor{hdfill}\hd{編碼} & \hd{A} & \hd{B} & \hd{C} & \hd{說明} \\
+\texttt{000} & -- & -- & -- & baseline，無額外提示 \\
+\texttt{100} & $\checkmark$ & -- & -- & 僅訊息差分 \\
+\texttt{010} & -- & $\checkmark$ & -- & 僅 Table 1 狀態差分；與 Davydov 等的單一暫存器差分實驗相關，但不等同其設定 \\
+\texttt{001} & -- & -- & $\checkmark$ & 僅輔助條件 \\
+\texttt{110} & $\checkmark$ & $\checkmark$ & -- & 完整差分路徑，無輔助條件 \\
+\texttt{101} & $\checkmark$ & -- & $\checkmark$ & \\
+\texttt{011} & -- & $\checkmark$ & $\checkmark$ & \\
+\texttt{111} & $\checkmark$ & $\checkmark$ & $\checkmark$ & 完整選定提示 \\
+\end{tabularx}
+\end{center}
+
+全因子設計可估計各類約束的主效應與交互作用。若實際轉錄後發現三類無法依此方式獨立開關，則調整分組或縮小範圍，不為了湊八組而任意改寫路徑。
+
+\textbf{縮減備案（僅在時間不足時啟用）：}\texttt{000}、\texttt{010}、\texttt{110}、\texttt{111} 四組，形成逐步加入條件的比較。此備案\textbf{無法辨識 A、C 的個別效果}，只能作為探索性結果，不能取代完整的八組分析。
+
+\subsection{評估方式}
+
+各組使用同一批 \textbf{Solver random seeds} 重複測試。Alamgir 等（2024）在不同 Solver 設定間共用十個 seeds，提供可參考的實驗先例，但其模型為 semi-free-start、Solver 也不同，不能據此直接推估本研究結果。先以少量 seeds 試跑，依求解成本決定正式規模（預計每組約 30～100 個 seeds，依試跑結果調整）；不同 seed 是否實際改變搜尋行為亦須確認。
+
+\begin{itemize}
+\item \textbf{並列主要指標：}（一）固定 timeout 內求得且通過獨立驗證的碰撞成功率；（二）PAR2（成功時記實際求解時間，逾時或未於時限內找到可驗證碰撞時記 $2\,t_{\mathrm{timeout}}$，再取平均）。兩者相關，應並列呈現，不能視為彼此獨立的證據。
+\item \textbf{輔助指標：}求解時間分布、timeout 比例，以及成功解對文獻完整 Table 1 路徑的符合率（分母為該組成功解數，而非所有 seeds）。另區分是否同時符合 Table 2 輔助條件。
+\item \textbf{分析重點：}各類約束單獨加入時的效果、組合效果與交互作用，以及結果對 seeds 的穩定性。統計檢定與不確定性呈現方式於試跑後、正式實驗前確定；結論限於本路徑來源與固定編碼設定。
+\item \textbf{指標使用原則：}主效應與交互作用分別就成功率與 PAR2 進行比較，不依實驗結果事後挑選主要指標。不能只用成功案例的平均求解時間比較，否則會排除逾時的困難案例。若 Solver 回傳 \texttt{UNSAT}，須另外記錄，不得算作成功；PAR2 的未成功情況應依共同規則處理。
+\item \textbf{天花板效應與資源配置：}若各組成功率皆接近 100\%，如實報告其辨識力有限，並以同樣預先指定的 PAR2 與求解時間分布比較。正式實驗前，依期限及可用機器設定共用 timeout、記憶體上限及總求解預算；八組各跑 $N_{\mathrm{seeds}}$ 次時，單核心最壞情況的求解時間上限為
+\begin{equation*}
+T_{\max}=8\,N_{\mathrm{seeds}}\,t_{\mathrm{timeout}},
+\end{equation*}
+不含 CNF 生成與獨立驗證。
+\end{itemize}
+
+\subsection{結果驗證與記錄}
+
+Solver 回傳 \texttt{SAT} 後，須將兩組訊息交給\textbf{獨立的 SHA-256 參考實作}驗證，並比對其差分是否符合完整 Table 1 路徑及 Table 2 輔助條件。\texttt{SAT}、\texttt{UNSAT}、\texttt{UNKNOWN} 與 timeout \textbf{分別記錄}，快速 \texttt{UNSAT} 不得計為成功。若完整路徑在同一模型下已確認有解，其條件子集理論上也保留該解，但需確認「子集」確實只是移除條件。
+
+% ================= 4 =================
+\Needspace{22\baselineskip}
+\section{技術架構}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=ink,fill=soft,rounded corners=3pt,minimum width=.74\linewidth,
+              minimum height=8.5mm,align=center,font=\small},
+  arr/.style={-{Stealth[length=2.6mm]},thick,color=accent},
+  node distance=5.5mm]
+\node[box] (a) {可調 steps 的 SHA-256 參考實作（獨立驗證用）};
+\node[box,below=of a] (b) {碰撞問題 $+$ 可開關的約束組 A／B／C};
+\node[box,below=of b] (c) {CNF 編碼／轉換（工具待評估）};
+\node[box,below=of c,fill=hdfill] (d) {\textbf{Kissat SAT Solver}};
+\node[box,below=of d] (e) {解碼候選訊息 $+$ 獨立驗證};
+\node[box,below=of e] (f) {成功率、PAR2、時間、timeout 分析};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Solver：}以 Kissat 為主，使用 DIMACS CNF 格式；正式效能實驗不以 Z3 為主要 Solver。
+\item \textbf{CNF 產生：}優先評估既有工具與流程（例如 SAT-encoding、CBMC 等），不預設手寫整個轉換器。\textbf{選擇工具的關鍵標準是能否定位各步 $a$、$e$、訊息字 $W$，以及 C 所涉及中間運算結果的 CNF 變數。}Alamgir 等（2024）第 3 節提供將訊息、狀態及其 XOR 差分編成 SAT 條件的技術參考，但其 programmatic 求解器不是本研究的實作目標。
+\item \textbf{約束實作：}各約束組實作為可獨立開關的子句集合，附加在同一份基礎 CNF 上，確保各組之間唯一有意調整的差異是 A／B／C 條件；記錄 CNF 變數／子句數及生成時間，求解時間另行統計。
+\item \textbf{驗證器：}獨立實作可調步數的 SHA-256 壓縮函數；另以標準訊息 padding 與完整 64-step 流程，對照標準測試向量及 \texttt{hashlib} 檢查整體實作。18-step 壓縮函數則用文獻碰撞向量與獨立運算結果核對，避免把原始 512-bit 區塊直接當作一般 SHA-256 訊息使用。
+\item \textbf{解碼：}保留 CNF 變數與原始訊息位元的對應，才能從 SAT assignment 還原兩組訊息。
+\end{itemize}
+
+% ================= 5 =================
+\section{文獻基礎與研究定位}
+
+\textbf{Sanadhya \& Sarkar（2008）：}提供 18 步標準 IV 的碰撞差分路徑（Table 1）、輔助條件（Table 2）與兩組具體碰撞訊息（Tables 3、4），是本研究的實驗材料與驗證依據。另列出 19～23 步的線性化差分路徑，但這些不能直接視為已找到對應的標準 IV 碰撞。
+
+\textbf{Davydov et al.（2025）：}以 Kissat 搜尋 reduced-round SHA-256 的 preimage 與 collision，並比較不同 CNF 編碼。在 18 步碰撞實驗中，純 SAT 約 34 秒，加入單一暫存器差分限制後分別約 19 秒與 3 秒；同時指出不同限制組合有時會變慢、找不到解，或立刻 UNSAT。以既有差分路徑求解 19 步碰撞並提供碰撞訊息。這些為論文特定設定下的單次結果，\textbf{不能視為本研究的預期執行時間}。
+
+\textbf{Alamgir, Nejati \& Bright（2024）：}研究將 SHA-256 訊息字 $W$、內部狀態 $A$／$E$ 及其差分條件編入 SAT 模型（第 3 節），再以 CaDiCaL 的 IPASIR-UP 介面結合 programmatic propagation 與 inconsistency blocking。作者於相同測試設定下使用十個 seeds 比較不同求解器配置；結果顯示額外的推導機制整體可能大幅提升求解能力，但加入 inconsistency blocking 並不保證進一步加速（第 6 節、Figure 3、Table 3）。其主要實驗屬 \textbf{semi-free-start}，且比較的是動態推導機制，不能直接當作本研究固定 IV、Kissat 靜態約束實驗的效能對照。
+
+\textbf{與前人工作的關係：}SAT 加差分資訊已有實際研究基礎，本研究與 Davydov 等的單一暫存器約束實驗在問題意識上部分重疊，但 B 組涵蓋的是 Table 1 的完整狀態差分，並非直接複製其設定。本專題聚焦固定 18-step、相同 SAT／CNF 編碼之下 A／B／C 的組合與多 seeds 量測，\textbf{不宣稱首次提出 SAT 加差分提示，亦不以 Programmatic SAT／CAS 求解器優化為研究目標}。
+
+% ================= 6 =================
+\section{前置檢查與風險}
+
+\textbf{前置檢查（成本低、資訊價值高）}
+\begin{enumerate}
+\item 以 Python 實作 18 步 SHA-256，驗證 Table 3 與 Table 4 的碰撞向量確實成立。
+\item 檢查這些已知向量是否滿足 A、B、C。這些向量依 Table 1 的路徑構造，A、B 預期由構造滿足，重點檢查 C。若至少一組同時滿足全部三類，即可證明八種配置在數學上都有解，之後 Solver 若回傳 \texttt{UNSAT}，應優先檢查編碼或轉錄錯誤。若不滿足 C（C 非必要條件，這是可能的），則不能用它證明 \texttt{111} 有解。
+\end{enumerate}
+
+\textbf{主要風險與因應}
+
+\begin{center}
+\tablestyle
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.32\linewidth}Y@{}}
+\rowcolor{hdfill}\hd{風險} & \hd{因應} \\
+Table 2 轉錄錯誤 & 對照原始 PDF；標明各條件作用於 $M$ 或 $M'$；以已知碰撞向量交叉驗證 \\
+CNF 工具無法定位中間暫存器變數 & 將此列為工具評估的首要標準，必要時更換工具 \\
+完整路徑在模型下無法求得可驗證的解 & 先區分編碼錯誤、模型不相容與 timeout；退回純 SAT 步數與成本量測作為保底 \\
+三類約束無法乾淨拆分 & 調整分組或縮小範圍，並說明原因 \\
+時間與運算資源不足 & 依預先訂定的共同規則縮減 seeds 數與 timeout，或啟用四組探索性備案 \\
+18-step 成功率接近 100\%，難以區分組別 & 仍並列報告成功率與 PAR2；當成功率缺乏辨識力時，藉 PAR2 與求解時間分布呈現差異 \\
+\end{tabularx}
+\end{center}
+
+% ================= 7 =================
+\section{研究限制}
+
+\begin{callout}
+本研究採用全因子設計，評估不同差分約束類型對 SAT 求解表現的主效應與交互作用。由於各類條件可能存在邏輯依賴或冗餘關係，實驗結果僅解釋特定差分路徑、步數、CNF 編碼與 Solver 設定下的經驗效果，不直接推論各類約束的邏輯獨立性或跨設定的普遍優勢。
+\end{callout}
+
+補充說明：
+\begin{itemize}
+\item 多 seeds 是固定題目與編碼下的求解穩定性檢查，不等於跨路徑、跨步數的泛化驗證；求解結果也受 timeout 選擇影響。
+\item Solver 的搜尋行為不保證隨約束增加而單調改善；即使新增條件在邏輯上沒有改變可行解集合，也可能因 CNF 表示不同而影響求解效率。
+\item 若實驗結果出現值得注意的現象（例如加入 C 後效率改變），在討論中說明可能原因（約束依賴、冗餘、Solver 搜尋行為），但不承諾額外的邏輯蘊含分析。
+\end{itemize}
+
+% ================= 8 =================
+\section{執行階段}
+
+\begin{center}
+\tablestyle
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.16\linewidth}>{\raggedright\arraybackslash}Y>{\raggedright\arraybackslash}p{.30\linewidth}@{}}
+\rowcolor{hdfill}\hd{階段} & \hd{工作內容} & \hd{判斷成果} \\
+1. 文獻與材料檢查 & 確認路徑來源、IV 與碰撞模型；核對 Table 1；為 Table 2 建立逐條對照表（原條件、$M$／$M'$ 作用對象、布林式、與 B 的可能重複、驗證方式） & 可編碼的 C 規格表；無法明確編碼者決定處理方式，必要時重新界定分組 \\
+2. 基礎實作 & 完成可調步數的 SHA-256 參考實作；驗證文獻碰撞向量；檢查已知向量對 A／B／C 的滿足情況 & 可獨立判斷碰撞是否成立 \\
+3. 可行性驗證 & 評估 CNF 工具；建立 SAT／CNF 模型與訊息解碼；確認能加入 A／B／C 約束，且 Solver 的 SAT 解可還原為經獨立驗證的碰撞 & 正式實驗的通過標準：可重現的端到端流程與正確解碼／驗證 \\
+4. 小規模試跑 & 八組各用少量 seeds 測試；檢查 seed 敏感性與求解成本，評估計算資源需求 & 正式實驗前固定共同 timeout、記憶體上限、seeds 數與統計方法；成功率和 PAR2 維持並列主要指標 \\
+5. 正式實驗與報告 & 完整組合比較、統計分析與限制討論 & 可重現的結果與具證據的結論 \\
+\end{tabularx}
+\end{center}
+
+\textbf{尚待確定：}B 組 $\Delta a$／$\Delta e$ 的完整步數對應與 CNF 編碼實作、CNF 產生工具、每組 seeds 數、共同 timeout、記憶體與總資源上限，以及統計檢定方法。C 以 Table 2 整組條件為主，不預先承諾進一步拆分。
+
+% ================= 9 =================
+\section{預期交付成果}
+
+\begin{enumerate}
+\item 可調步數的 SHA-256 參考實作，及文獻碰撞向量的驗證結果。
+\item 可重現的 SAT／CNF 碰撞搜尋流程，以及分組差分約束的實驗設定。
+\item 八種約束組合的結果資料（成功率、timeout、求解時間、PAR2）與比較分析；若分組前提不成立，說明調整原因。
+\item 期末研究報告，交代實驗方法、觀察結果、限制與文獻對照。
+\end{enumerate}
+
+% ================= 參考文獻 =================
+\section*{參考文獻}
+
+\begin{enumerate}
+\item Sanadhya, S. K., \& Sarkar, P. (2008). \emph{Attacking Reduced Round SHA-256}. \url{https://eprint.iacr.org/2008/142}
+\item Davydov, V. V., Pikhtovnikov, M. D., Kiryanova, A. P., \& Zaikin, O. S. (2025). \emph{Analysis of the Cryptographic Strength of the SHA-256 Hash Function Using the SAT Approach}. Scientific and Technical Journal of Information Technologies, Mechanics and Optics, 25(3), 428--437. \url{https://doi.org/10.17586/2226-1494-2025-25-3-428-437}
+\item Alamgir, N., Nejati, S., \& Bright, C. (2024). \emph{SHA-256 Collision Attack with Programmatic SAT}. In \emph{Proceedings of the 9th International Workshop on Satisfiability Checking and Symbolic Computation (SC$^2$ 2024)}, CEUR Workshop Proceedings, Vol. 3717, pp. 91--110. \url{https://ceur-ws.org/Vol-3717/paper5.pdf}
+\end{enumerate}
+
+\end{document}

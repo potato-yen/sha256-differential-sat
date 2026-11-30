@@ -24,6 +24,3 @@ make test-c   # Run C tests only
 
 To select a compiler, use `make -B test CC=gcc` or `make -B test CC=clang`.
 Rebuild with `-B` when switching compilers or build flags.
-
-The public API and trace conventions are documented in
-[include/sha256.h](include/sha256.h).

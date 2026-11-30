@@ -244,6 +244,11 @@ Do not fabricate experimental results or present unverified assumptions as estab
 
 ## 9. Research Documentation
 
+Keep `README.md` limited to a concise project introduction, prerequisites, and
+basic build, run, and test commands. Do not add detailed implementation notes,
+test coverage descriptions, research methodology, or literature analysis there;
+put such details in relevant code comments or dedicated documentation instead.
+
 The implementation should support explanations of both the research methodology and its theoretical basis.
 
 In particular, preserve traceability between:

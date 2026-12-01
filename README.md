@@ -36,7 +36,7 @@ The current implementation is a C11 SHA-256 reference library, supporting
 ## Build and test
 
 ```sh
-make          # Build build/libsha256.a
+make          # Build library, example, and test binaries
 make example  # Build and run sha256-example.c (full hash and 18-step compression)
 make test     # Run C tests and compare against Python hashlib
 make test-c   # Run C tests only

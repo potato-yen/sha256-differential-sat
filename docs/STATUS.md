@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02
 
 ## Current Phase
 
@@ -40,6 +40,7 @@ The SHA-256 reference implementation and literature collision verification are c
 
 ### Phase 4 — Differential Constraints
 
+- [x] Audit Table 2 on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
 - [ ] Formalize Group A — Message differences
 - [ ] Formalize Group B — Internal state differences
 - [ ] Formalize Group C — Auxiliary conditions
@@ -62,18 +63,19 @@ The SHA-256 reference implementation and literature collision verification are c
 - Both pairs conform to the complete Table 1 XOR differential path.
 - The combined Group A and Group B constraints have known feasible collision solutions under the primary research model.
 - The feasibility of Group C and the combined A+B+C configuration has not yet been verified.
+- The Table 2 audit confirms literal auxiliary-condition violations on valid collision vectors and unresolved bit-index, word-index, and carry semantics. See `docs/validation/table2_auxiliary_conditions.md`; no corrections or final Group C definition have been adopted.
 
 ## Open Decisions
 
 - CNF generation approach: existing encoding tools versus direct CNF generation.
 - Intermediate variable mapping and auxiliary variable allocation.
 - Modular addition encoding strategy.
-- Formal representation of Group C conditions.
+- Formal representation of Group C conditions, including Table 2's conflicting Step 6 indices and Step 4 carry semantics.
 - Experimental timeout, random seed count, and resource allocation.
 
 ## Blockers
 
-No current implementation blockers have been identified.
+The printed Table 2 conditions cannot yet serve as an unambiguous Group C specification. The same-copy literal MSB conditions contain a Boolean contradiction; alternative readings remain investigative and require source clarification before adoption.
 
 SAT-based collision search feasibility remains unverified.
 

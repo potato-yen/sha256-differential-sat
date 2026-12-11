@@ -28,7 +28,7 @@ LIB          = $(BUILD_DIR)/libsha256.a
 LIB_OBJS     = $(BUILD_DIR)/sha256.o
 
 EXAMPLE      = $(BUILD_DIR)/sha256-example
-C_TEST_NAMES = test_sha256 test_literature_collisions
+C_TEST_NAMES = test_sha256 test_literature_collisions test_auxiliary_conditions
 C_TESTS      = $(addprefix $(BUILD_DIR)/,$(C_TEST_NAMES))
 RUN_C_TESTS  = $(addprefix run-,$(C_TEST_NAMES))
 HASH_DRIVER  = $(BUILD_DIR)/hash_driver
@@ -70,7 +70,7 @@ help:
 	@echo "  all           Build library, example, and test binaries (default)"
 	@echo "  example       Build and run sha256-example"
 	@echo "  test          Run all tests (test-c + test-hashlib)"
-	@echo "  test-c        Run C unit and literature-collision tests"
+	@echo "  test-c        Run C unit, literature-collision, and auxiliary diagnostics"
 	@echo "  test-hashlib  Cross-check against Python hashlib"
 	@echo "  clean         Remove $(BUILD_DIR)/"
 

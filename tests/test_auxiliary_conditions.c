@@ -18,14 +18,19 @@ enum category { ORIGINAL, LITERAL, ALTERNATIVE, OBSERVATION, CATEGORY_COUNT };
 enum status { SATISFIED, VIOLATED, AMBIGUOUS, STATUS_COUNT };
 static const char *const status_names[] = {"SATISFIED", "VIOLATED", "AMBIGUOUS"};
 static const char *const category_names[] = {
-    "Original Table 2 conditions", "Literal probes of ambiguous entries",
-    "Alternative interpretations (not corrections)", "Observed path and carry probes"
+    "Original Table 2 and section 6.1 conditions",
+    "Literal probes of ambiguous entries",
+    "Alternative interpretations (not corrections)",
+    "Observed path and carry probes"
 };
 static const unsigned P[] = {9, 18, 29};
 static const unsigned Q[] = {6, 20, 25};
 static const unsigned U[] = {6, 9, 18, 20, 25, 29};
 static const unsigned V[] = {3, 4, 7, 12, 16, 18, 23, 25, 30};
 static const unsigned P_MSB[] = {9, 18, 29, 31};
+static const unsigned S61_9[] = {7, 8};
+static const unsigned S61_18[] = {10, 11, 12, 13, 14, 15, 16, 17};
+static const unsigned S61_29[] = {26, 27, 28};
 
 static struct sample {
     sha256_trace trace;
@@ -222,6 +227,12 @@ static void original_conditions(void)
     bits(4, "NOT W4[i] = Sigma1(e3)[i]", Q, 3, l, r, 1, "Table 2 a");
     ambiguous(4, "bit differences Delta W4[i], i=9,18,29 propagate into e4",
               "Table 2 e is prose; no unique carry predicate. Pair probes below.");
+    ambiguous(4, "sec 6.1 (1-2): W4[i] = rest[9]; i=7,8",
+              "Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below.");
+    ambiguous(4, "sec 6.1 (3-4): W4[i] = rest[18]; i=10..17",
+              "Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below.");
+    ambiguous(4, "sec 6.1 (5-6): W4[i] = rest[29]; i=26,27,28",
+              "Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below.");
     for (unsigned n=0; n<SAMPLE_COUNT; ++n) {
         l[n]=samples[n].trace.after_step[4].a; r[n]=~samples[n].trace.after_step[4].c;
     }
@@ -282,9 +293,35 @@ static void original_conditions(void)
                        "Their SHA-256 rounds are still executed.");
 }
 
+static void sec61_w4_probe(const uint32_t ref_words[SAMPLE_COUNT],
+                           const char *prefix, const char *ref_name,
+                           const char *note)
+{
+    static const struct {
+        const char *items;
+        unsigned ref_bit;
+        const unsigned *indices;
+        size_t length;
+    } groups[] = {
+        {"1-2", 9,  S61_9,  sizeof S61_9 / sizeof S61_9[0]},
+        {"3-4", 18, S61_18, sizeof S61_18 / sizeof S61_18[0]},
+        {"5-6", 29, S61_29, sizeof S61_29 / sizeof S61_29[0]}
+    };
+    uint32_t l[SAMPLE_COUNT], r[SAMPLE_COUNT];
+    for (unsigned n = 0; n < SAMPLE_COUNT; ++n) l[n] = samples[n].trace.w[4];
+    for (size_t g = 0; g < sizeof groups / sizeof groups[0]; ++g) {
+        char label[128];
+        snprintf(label, sizeof label, "%s sec 6.1 (%s): W4[i] = %s[%u]",
+                 prefix, groups[g].items, ref_name, groups[g].ref_bit);
+        for (unsigned n = 0; n < SAMPLE_COUNT; ++n)
+            r[n] = bit(ref_words[n], groups[g].ref_bit) ? UINT32_MAX : UINT32_C(0);
+        bits(4, label, groups[g].indices, groups[g].length, l, r, 0, note);
+    }
+}
+
 static void interpretation_probes(void)
 {
-    uint32_t l[SAMPLE_COUNT], r[SAMPLE_COUNT];
+    uint32_t l[SAMPLE_COUNT], r[SAMPLE_COUNT], ref[SAMPLE_COUNT];
     begin(LITERAL);
     for (unsigned n=0; n<SAMPLE_COUNT; ++n) {
         l[n]=samples[n].trace.after_step[5].e; r[n]=UINT32_MAX;
@@ -298,19 +335,28 @@ static void interpretation_probes(void)
     bits(6, "LITERAL: NOT W5[i] = (Sigma1(e5)+f5)[i]", U, 6, l, r, 1,
          "Printed W5 retained, not silently corrected");
     for (unsigned n=0;n<SAMPLE_COUNT;++n) {
-        l[n]=samples[n & ~1U].rest_printed+samples[n].trace.w[4];
+        ref[n]=samples[n & ~1U].rest_printed;
+        l[n]=ref[n]+samples[n].trace.w[4];
         r[n]=samples[n].trace.after_step[4].e;
     }
     words(4,"LITERAL p.8: shared unprimed rest+W4(or W4') = e4(or e4')",l,r,
           "The printed identities share M1's rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4 for both messages");
+    sec61_w4_probe(ref, "LITERAL", "shared_rest_printed",
+                   "Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message");
 
     begin(ALTERNATIVE);
     for (unsigned n=0;n<SAMPLE_COUNT;++n) {
-        l[n]=samples[n].rest_printed+samples[n].trace.w[4];
+        ref[n]=samples[n].rest_printed;
+        l[n]=ref[n]+samples[n].trace.w[4];
         r[n]=samples[n].trace.after_step[4].e;
     }
     words(4,"ALTERNATIVE p.8: each message's own rest expression+W4 = e4",l,r,
           "Per-message substitution; differs from the printed shared-unprimed-rest identities; no d3 term restored");
+    sec61_w4_probe(ref, "ALTERNATIVE", "per_msg_rest_printed",
+                   "Per-message printed rest substitution; no d3 term restored");
+    for (unsigned n=0;n<SAMPLE_COUNT;++n) ref[n]=samples[n].r4;
+    sec61_w4_probe(ref, "ALTERNATIVE", "R4",
+                   "Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest");
     for (unsigned n=0; n<SAMPLE_COUNT; ++n) {
         l[n]=samples[n].trace.after_step[5].e; r[n]=UINT32_MAX;
     }
@@ -481,7 +527,7 @@ int main(int argc, char **argv)
     }
     if (!prepare()) return EXIT_FAILURE;
     if (markdown) {
-        puts("# Table 2 auxiliary-condition diagnostic output\n");
+        puts("# Table 2 and section 6.1 auxiliary-condition diagnostic output\n");
         puts("Source: Sanadhya & Sarkar (2008), docs/references/2008-142.pdf, "
              "Table 2 (p.7) and section 6.1 (pp.7-8); vectors from Tables 3/4 (p.9). "
              "No condition has been silently corrected. No final Group C definition or CNF encoding is selected.");

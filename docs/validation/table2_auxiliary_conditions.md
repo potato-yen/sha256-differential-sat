@@ -17,8 +17,9 @@
 | Step 8 的 W8 條件 | bits 6、9、18 四份均成立；bits 20、25、29 四份均失敗 | 不能把整列描述為「向量已通過」 |
 | Step 4 的 carry | 明確 R4 分組下，P 位 carry-in 為 0、1、1，且各自等於 R4 bit | 可以有進位，同時保留預期差分；原文文字仍不能唯一形式化 |
 | 原文共用 rest 的等式 | 四欄均無法重建真實 e4；逐訊息 rest 替代亦均失敗 | 單改成每份訊息各算一個 rest 仍不足以解決定義問題 |
+| §6.1 末尾 6 條 W4 自由位元條件 | 原項因依賴 rest 定義記為 AMBIGUOUS；共用／逐訊息 rest_printed 版於 bits 10–17 全失敗（bits 26–28 於 Table 4 失敗）；以明確 R4 代入則四份訊息全部 13 個 bits 均成立 | 已知碰撞符合依完整非 W4 加總設定自由位元的啟發式，仍不視同原文 rest 的已確認勘誤 |
 
-原文分類的計數為 **132 SATISFIED、16 VIOLATED、12 AMBIGUOUS**。這是展開位元後、逐訊息計算的表格欄位數；12 個歧義欄位來自三個原文項目乘四份訊息。此計數不能當作成功率、信心程度或條件重要性的評分。字面探查、替代解讀與觀察的計數另列於程式輸出，不合併為「Table 2 符合率」。
+原文分類的計數為 **132 SATISFIED、16 VIOLATED、24 AMBIGUOUS**。這是展開位元後、逐訊息計算的表格欄位數；24 個歧義欄位來自六個原文項目（Table 2 三項與 §6.1 三組自由位元條件）乘四份訊息。此計數不能當作成功率、信心程度或條件重要性的評分。字面探查、替代解讀與觀察的計數另列於程式輸出，不合併為「Table 2 符合率」。
 
 ## 2. 驗證方式與結果分類
 
@@ -123,6 +124,22 @@ $$
 
 另外將「每份訊息各算自己的 rest_printed」列為替代解讀；四欄的和為 `516ae38b`、`7166e18b`、`ac36a1eb`、`cc3aa3eb`，也都失敗。這兩種解讀不能混標，尤其 M2 的實際值不同，即使 SATISFIED／VIOLATED 統計一樣，也必須分開保留。不因為這些式子無法重建 e4，就修改 SHA-256 核心或偷偷修正原式。
 
+### 5.4 §6.1 末尾的 6 條 $W_4$ 自由位元條件
+
+PDF p. 8 末尾另列出 6 條編號條件（依目標位元為 0 或 1 成對給出），用以提高進位符合預期的機率：
+
+1. (1–2) `W4[i] = rest[9]`，`i = 7, 8`；
+2. (3–4) `W4[i] = rest[18]`，`i = 10, 11, ..., 17`；
+3. (5–6) `W4[i] = rest[29]`，`i = 26, 27, 28`。
+
+正文前言同時提及設定 $W_4$ 與 $W'_4$ 的自由位元，而編號式本身印出未加 prime 的 $W_4$ 與 `rest`（在兩組已知碰撞向量上，這 13 個位置均滿足 $\Delta W_4^i = 0$）。由於條件直接依賴定義不一致的 `rest`，這三組原項在「原文」分類中記為 AMBIGUOUS，並於後續分類分開以三種 `rest` 來源逐 bit 探查（每種 13 bits × 4 份訊息 = 52 欄）：
+
+- **字面探查（共用未加 prime 的 `shared_rest_printed`）：** 使用各組 M1 的 `rest_printed`。bits 7–8 四份成立；bits 10–17 四份均失敗；bits 26–28 在 Table 3 成立、在 Table 4 失敗（14 SATISFIED、38 VIOLATED）。
+- **替代解讀（逐訊息 `per_msg_rest_printed`）：** 每份訊息各取自己的 `rest_printed`。在兩組已知向量上，M1 與 M2 的 `rest_printed` 於 bits 9、18、29 恰好同值，因此結果同為 14 SATISFIED、38 VIOLATED，仍與共用版分開列示。
+- **替代解讀（明確定義的 `R4`）：** 以每份訊息的完整非 $W_4$ 加總 `R4` 代入，四份訊息在全部 13 個 bits 上皆成立（`R4[9]=0` 對應 `W4[7..8]=00`；`R4[18]=1` 對應 `W4[10..17]=11111111`；`R4[29]=1` 對應 `W4[26..28]=111`；52 SATISFIED、0 VIOLATED）。
+
+此對比顯示兩組已知碰撞完全符合以完整非 $W_4$ 加總計算的自由位元啟發式，但這仍屬替代解讀的實證觀察，不代表已確認原文勘誤或已決定將這 6 條納入正式 C 組。
+
 ## 6. 可重現方式與研究邊界
 
 在 repository root 執行：
@@ -147,8 +164,8 @@ make run-test_auxiliary_conditions
 | 預設診斷與 `--report` | 皆以 exit 0 正常完成，即使報告中存在 VIOLATED／AMBIGUOUS |
 | `--unknown` | exit 1，印出 usage |
 | stdout 不可寫的錯誤路徑 | exit 1，印出輸出失敗診斷 |
-| 獨立算術交叉核對 | 以另外取得的 reference trace 及 Python 整數／bit 運算，核對全部 280 個已求值欄位（其中 24 個 carry 欄位）的左右值與狀態；另核對 12 個原文歧義分類欄位 |
-| 程式與原頁審查 | 獨立 subagent 核對取反、索引、模加與來源分類；共用 rest 與逐訊息代入已分開，修訂後審查通過 |
+| 獨立算術交叉核對 | 以另外取得的 reference trace 及 Python 整數／bit 運算，核對全部 436 個已求值欄位（其中 24 個 carry 欄位、156 個 §6.1 自由位元探查欄位）的左右值與狀態；另核對 24 個原文歧義分類欄位 |
+| 程式與原頁審查 | 獨立交叉審查核對取反、索引、模加、§6.1 編號條件與來源分類；共用 rest、逐訊息代入與 R4 替代均已分開 |
 
 上述交叉核對共用同一份 SHA-256 參考實作產生 trace，所以不是另一套完全獨立的 SHA-256 實作。它主要檢查新診斷程式是否取錯 step、bit、運算或狀態標籤；完整 hash 的既有交叉檢查另由 hashlib 提供。
 
@@ -163,7 +180,7 @@ Source: Sanadhya & Sarkar (2008), docs/references/2008-142.pdf, Table 2 (p.7) an
 
 Reproduce: `make build/test_auxiliary_conditions` then `build/test_auxiliary_conditions --report`. Default invocation prints only counts for make test.
 
-### Original Table 2 conditions
+### Original Table 2 and section 6.1 conditions
 
 | Step | 原文條件／明確標示之探針 | Table 3 M1 | Table 3 M2 | Table 4 M1 | Table 4 M2 | 備註 |
 |---|---|---|---|---|---|---|
@@ -176,6 +193,9 @@ Reproduce: `make build/test_auxiliary_conditions` then `build/test_auxiliary_con
 | 4 | NOT W4[i] = Sigma1(e3)[i]; i=20 | SATISFIED (1=1) | SATISFIED (0=0) | SATISFIED (1=1) | SATISFIED (0=0) | Table 2 a |
 | 4 | NOT W4[i] = Sigma1(e3)[i]; i=25 | SATISFIED (0=0) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (0=0) | Table 2 a |
 | 4 | bit differences Delta W4[i], i=9,18,29 propagate into e4 | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | Table 2 e is prose; no unique carry predicate. Pair probes below. |
+| 4 | sec 6.1 (1-2): W4[i] = rest[9]; i=7,8 | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below. |
+| 4 | sec 6.1 (3-4): W4[i] = rest[18]; i=10..17 | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below. |
+| 4 | sec 6.1 (5-6): W4[i] = rest[29]; i=26,27,28 | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | AMBIGUOUS | Section 6.1 p.8 free-bit heuristic depends on inconsistent printed rest; literal and alternative probes below. |
 | 5 | a4[i] = NOT c4[i]; i=31 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Table 2 MAJ |
 | 5 | e4[i] = 1; i=31 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Table 2 IF |
 | 5 | e3[i] = f3[i]; i=9 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Table 2 IF; printed step-3 indices retained |
@@ -222,12 +242,51 @@ Steps 0-3 and 11-17 have no additional conditions in Table 2. Their SHA-256 roun
 | 6 | LITERAL: NOT W5[i] = (Sigma1(e5)+f5)[i]; i=25 | SATISFIED (0=0) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (0=1) | Printed W5 retained, not silently corrected |
 | 6 | LITERAL: NOT W5[i] = (Sigma1(e5)+f5)[i]; i=29 | VIOLATED (1=0) | SATISFIED (1=1) | VIOLATED (0=1) | SATISFIED (0=0) | Printed W5 retained, not silently corrected |
 | 4 | LITERAL p.8: shared unprimed rest+W4(or W4') = e4(or e4') | VIOLATED (516ae38b=988c6681) | VIOLATED (6f76e14b=b8886481) | VIOLATED (ac36a1eb=90ab14eb) | VIOLATED (ce4aa42b=b0af16eb) | The printed identities share M1's rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4 for both messages |
+| 4 | LITERAL sec 6.1 (1-2): W4[i] = shared_rest_printed[9]; i=7 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (1-2): W4[i] = shared_rest_printed[9]; i=8 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=10 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=11 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=12 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=13 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=14 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=15 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=16 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (3-4): W4[i] = shared_rest_printed[18]; i=17 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (5-6): W4[i] = shared_rest_printed[29]; i=26 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (5-6): W4[i] = shared_rest_printed[29]; i=27 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
+| 4 | LITERAL sec 6.1 (5-6): W4[i] = shared_rest_printed[29]; i=28 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Uses shared M1 printed rest=Sigma1(e3)+Ch(e3,f3,g3)+h4+K4; W4/W4' checked per message |
 
 ### Alternative interpretations (not corrections)
 
 | Step | 原文條件／明確標示之探針 | Table 3 M1 | Table 3 M2 | Table 4 M1 | Table 4 M2 | 備註 |
 |---|---|---|---|---|---|---|
 | 4 | ALTERNATIVE p.8: each message's own rest expression+W4 = e4 | VIOLATED (516ae38b=988c6681) | VIOLATED (7166e18b=b8886481) | VIOLATED (ac36a1eb=90ab14eb) | VIOLATED (cc3aa3eb=b0af16eb) | Per-message substitution; differs from the printed shared-unprimed-rest identities; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (1-2): W4[i] = per_msg_rest_printed[9]; i=7 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (1-2): W4[i] = per_msg_rest_printed[9]; i=8 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=10 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=11 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=12 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=13 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=14 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=15 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=16 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = per_msg_rest_printed[18]; i=17 | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = per_msg_rest_printed[29]; i=26 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = per_msg_rest_printed[29]; i=27 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = per_msg_rest_printed[29]; i=28 | SATISFIED (1=1) | SATISFIED (1=1) | VIOLATED (1=0) | VIOLATED (1=0) | Per-message printed rest substitution; no d3 term restored |
+| 4 | ALTERNATIVE sec 6.1 (1-2): W4[i] = R4[9]; i=7 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (1-2): W4[i] = R4[9]; i=8 | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | SATISFIED (0=0) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=10 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=11 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=12 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=13 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=14 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=15 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=16 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (3-4): W4[i] = R4[18]; i=17 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = R4[29]; i=26 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = R4[29]; i=27 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
+| 4 | ALTERNATIVE sec 6.1 (5-6): W4[i] = R4[29]; i=28 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Uses explicitly defined R4 (full non-W4 sum); investigative substitution, not an adopted repair of printed rest |
 | 6 | ALTERNATIVE: e5[i] = 1; i=9 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Use the printed i list in place of superscript 31; not author-confirmed |
 | 6 | ALTERNATIVE: e5[i] = 1; i=18 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Use the printed i list in place of superscript 31; not author-confirmed |
 | 6 | ALTERNATIVE: e5[i] = 1; i=29 | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | SATISFIED (1=1) | Use the printed i list in place of superscript 31; not author-confirmed |
@@ -291,9 +350,9 @@ Exhaustive three-bit check of the literal conjunction: 0 of 8 assignments satisf
 
 Counts are per-message evaluations, including each expanded bit; categories must not be merged into a conformity score.
 
-- Original Table 2 conditions: SATISFIED=132, VIOLATED=16, AMBIGUOUS=12.
-- Literal probes of ambiguous entries: SATISFIED=12, VIOLATED=20, AMBIGUOUS=0.
-- Alternative interpretations (not corrections): SATISFIED=34, VIOLATED=14, AMBIGUOUS=0.
+- Original Table 2 and section 6.1 conditions: SATISFIED=132, VIOLATED=16, AMBIGUOUS=24.
+- Literal probes of ambiguous entries: SATISFIED=26, VIOLATED=58, AMBIGUOUS=0.
+- Alternative interpretations (not corrections): SATISFIED=100, VIOLATED=52, AMBIGUOUS=0.
 - Observed path and carry probes: SATISFIED=42, VIOLATED=10, AMBIGUOUS=0.
 
 Both distinct standard-IV 18-step working/output collision prerequisites passed. Auxiliary violations and ambiguities do not invalidate those collisions.

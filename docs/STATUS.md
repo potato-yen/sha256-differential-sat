@@ -40,7 +40,7 @@ The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented d
 
 ### Phase 4 — Differential Constraints
 
-- [x] Audit Table 2 on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
+- [x] Audit Table 2 and §6.1 auxiliary conditions on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
 - [x] Formalize Group A — Message differences
 - [x] Formalize Group B — Internal state differences
 - [x] Record the approved Group C scope as 32 original bit conditions per message, with source and bit indices
@@ -63,7 +63,7 @@ The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented d
 - Both pairs conform to the complete Table 1 XOR differential path.
 - The combined Group A and Group B constraints have known feasible collision solutions under the primary research model.
 - Both known collision pairs satisfy the selected 32 Group C conditions on each message, in addition to A and B. Kissat 4.0.4 returned SAT for both input-fixed pairs in all eight configurations. Decoded witnesses and internal traces matched the C reference.
-- Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 audit](validation/table2_auxiliary_conditions.md) records the excluded ambiguities, failed original conditions, and alternative interpretations.
+- Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 and §6.1 audit](validation/table2_auxiliary_conditions.md) records failed original conditions, unresolved ambiguities, and alternative interpretations, including the six §6.1 W4 free-bit heuristics that remain diagnostic only.
 
 ## Open Decisions
 

@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-11
 
 ## Current Phase
 
@@ -40,7 +40,7 @@ The SHA-256 reference implementation and literature collision verification are c
 
 ### Phase 4 — Differential Constraints
 
-- [x] Audit Table 2 on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
+- [x] Audit Table 2 and §6.1 auxiliary conditions on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
 - [ ] Formalize Group A — Message differences
 - [ ] Formalize Group B — Internal state differences
 - [ ] Formalize Group C — Auxiliary conditions
@@ -63,7 +63,7 @@ The SHA-256 reference implementation and literature collision verification are c
 - Both pairs conform to the complete Table 1 XOR differential path.
 - The combined Group A and Group B constraints have known feasible collision solutions under the primary research model.
 - The feasibility of Group C and the combined A+B+C configuration has not yet been verified.
-- The Table 2 audit confirms literal auxiliary-condition violations on valid collision vectors and unresolved bit-index, word-index, and carry semantics. See `docs/validation/table2_auxiliary_conditions.md`; no corrections or final Group C definition have been adopted.
+- The Table 2 and §6.1 audit confirms literal auxiliary-condition violations on valid collision vectors and unresolved bit-index, word-index, and carry/rest semantics (including the six numbered §6.1 W4 free-bit heuristics). See `docs/validation/table2_auxiliary_conditions.md`; no corrections or final Group C definition have been adopted.
 
 ## Open Decisions
 

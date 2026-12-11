@@ -1,3 +1,4 @@
 .DS_store
 /build/
+__pycache__/
 docs/superpowers/

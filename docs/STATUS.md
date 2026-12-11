@@ -1,12 +1,12 @@
 # Project Status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-11
 
 ## Current Phase
 
-CNF encoding approach evaluation.
+Kissat pipeline integration.
 
-The SHA-256 reference implementation and literature collision verification are complete. The next objective is to establish a suitable CNF encoding approach before implementing the SAT-based collision search pipeline.
+The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The next objective is a solver workflow for unfixed inputs.
 
 ## Progress
 
@@ -30,23 +30,23 @@ The SHA-256 reference implementation and literature collision verification are c
 
 ### Phase 3 — CNF Encoding and SAT Integration
 
-- [ ] Evaluate existing CNF encoding tools and direct CNF generation
-- [ ] Determine the CNF variable mapping strategy
-- [ ] Implement SHA-256 CNF encoding
-- [ ] Validate encoding correctness against the reference implementation
-- [ ] Implement the collision model
+- [x] Evaluate existing CNF encoding tools and direct CNF generation through literature and source review
+- [x] Determine the CNF variable mapping strategy
+- [x] Implement SHA-256 CNF encoding
+- [x] Validate encoding correctness against the reference implementation
+- [x] Implement the collision model
 - [ ] Integrate Kissat
 - [ ] Decode and independently verify SAT solutions
 
 ### Phase 4 — Differential Constraints
 
 - [x] Audit Table 2 on both known collision pairs, separating original conditions, literal probes, alternatives, and carry observations
-- [ ] Formalize Group A — Message differences
-- [ ] Formalize Group B — Internal state differences
-- [ ] Formalize Group C — Auxiliary conditions
-- [ ] Document excluded or ambiguous literature conditions
-- [ ] Implement independently configurable constraint groups
-- [ ] Verify constraint correctness and compatibility
+- [x] Formalize Group A — Message differences
+- [x] Formalize Group B — Internal state differences
+- [x] Record the approved Group C scope as 32 original bit conditions per message, with source and bit indices
+- [x] Document excluded or ambiguous literature conditions
+- [x] Implement independently configurable constraint groups
+- [x] Verify constraint correctness and compatibility
 
 ### Phase 5 — Experiments and Analysis
 
@@ -62,22 +62,16 @@ The SHA-256 reference implementation and literature collision verification are c
 - Both literature collision pairs have been reproduced under the standard IV at 18 steps.
 - Both pairs conform to the complete Table 1 XOR differential path.
 - The combined Group A and Group B constraints have known feasible collision solutions under the primary research model.
-- The feasibility of Group C and the combined A+B+C configuration has not yet been verified.
-- The Table 2 audit confirms literal auxiliary-condition violations on valid collision vectors and unresolved bit-index, word-index, and carry semantics. See `docs/validation/table2_auxiliary_conditions.md`; no corrections or final Group C definition have been adopted.
+- Both known collision pairs satisfy the selected 32 Group C conditions on each message, in addition to A and B. Kissat 4.0.4 returned SAT for both input-fixed pairs in all eight configurations. Decoded witnesses and internal traces matched the C reference.
+- Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 audit](validation/table2_auxiliary_conditions.md) records the excluded ambiguities, failed original conditions, and alternative interpretations.
 
 ## Open Decisions
 
-- CNF generation approach: existing encoding tools versus direct CNF generation.
-- Intermediate variable mapping and auxiliary variable allocation.
-- Modular addition encoding strategy.
-- Formal representation of Group C conditions, including Table 2's conflicting Step 6 indices and Step 4 carry semantics.
 - Experimental timeout, random seed count, and resource allocation.
 
 ## Blockers
 
-The printed Table 2 conditions cannot yet serve as an unambiguous Group C specification. The same-copy literal MSB conditions contain a Boolean contradiction; alternative readings remain investigative and require source clarification before adoption.
-
-SAT-based collision search feasibility remains unverified.
+Kissat search feasibility with unfixed inputs remains unverified.
 
 ## Maintenance
 

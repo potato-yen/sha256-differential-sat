@@ -37,7 +37,20 @@ variable mapping. See the [CNF specification](docs/cnf_encoding_spec.md).
 - Linux or macOS
 - A C11 compiler (GCC or Clang), Make, and `ar`
 - Python 3.9+ for CNF generation and tests (standard library only)
-- Kissat for the optional solver verification target
+- Kissat 4.0.4 for solver verification and experiments
+
+## Kissat setup on Ubuntu
+
+From the project root, build the pinned release and run the solver tests.
+The build uses the C toolchain above and requires Git.
+
+```sh
+mkdir -p build
+git clone --depth 1 --branch rel-4.0.4 https://github.com/arminbiere/kissat.git build/kissat-4.0.4
+(cd build/kissat-4.0.4 && ./configure && make -j"$(nproc)")
+```
+
+On macOS, use `make` in place of `make -j"$(nproc)"` in the build command.
 
 ## Build and test
 
@@ -47,7 +60,7 @@ make example  # Build and run sha256-example.c (full hash and 18-step compressio
 make test     # Run C, hashlib, and solver-independent CNF tests
 make test-c   # Run C tests only
 python3 -m encoder build/cnf-18           # Generate CNFs and mapping in a new directory
-make test-cnf-kissat KISSAT=/path/to/kissat
+make test-cnf-kissat KISSAT=build/kissat-4.0.4/build/kissat
 make clean    # Remove build/
 make help     # List available targets
 ```

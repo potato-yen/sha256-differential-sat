@@ -6,7 +6,7 @@ Last updated: 2026-12-11
 
 Kissat pipeline integration.
 
-The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The next objective is a solver workflow for unfixed inputs.
+The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The project uses Kissat 4.0.4 for solver integration and experiments. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands. The next objective is a solver workflow for unfixed inputs.
 
 ## Progress
 

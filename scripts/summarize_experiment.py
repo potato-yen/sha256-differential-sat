@@ -21,12 +21,23 @@ SEEDS = {"pilot": range(1, 6), "formal": range(101, 131)}
 STATUSES = ("SAT", "UNSAT", "UNKNOWN", "TIMEOUT")
 FIELDS = {"config", "seed", "status", "solver_seconds", "verified",
           "cnf_sha256", "mapping_sha256"}
+CONFORMITY_FIELDS = {"output_equal", "table1_match", "group_c_match"}
+STAT_FIELDS = ("conflicts", "decisions", "propagations", "max_rss_bytes")
 
 
 @dataclass(frozen=True)
 class Run:
     status: str
     seconds: float
+    has_conformity: bool = False
+    output_equal: object = None
+    table1_match: object = None
+    group_c_match: object = None
+    group_c_satisfied: object = None
+    conflicts: object = None
+    decisions: object = None
+    propagations: object = None
+    max_rss_bytes: object = None
 
     def success(self, timeout):
         # The input checks require independent verification for every SAT row.
@@ -103,7 +114,30 @@ def read_manifest(path):
     return manifest
 
 
-def read_run(row, manifest):
+def parse_optional_uint(row, field):
+    raw = row.get(field, "")
+    if raw == "" or raw is None:
+        return None
+    if re.fullmatch(r"\d+", raw) is None:
+        raise ValueError(f"{field} must be a nonnegative integer when present")
+    return int(raw)
+
+
+def parse_conformity_flag(row, field, is_sat, require_yes=False):
+    if field not in row:
+        return None
+    raw = row[field]
+    if not is_sat:
+        if raw != "":
+            raise ValueError(f"{field} must be empty for non-SAT runs")
+        return None
+    if raw not in ("yes", "no") or (require_yes and raw != "yes"):
+        expected = "yes" if require_yes else "yes or no"
+        raise ValueError(f"{field} must be {expected} for SAT runs")
+    return raw == "yes"
+
+
+def read_run(row, manifest, has_conformity=False):
     if row.get("mode") == "fixed_input":
         raise ValueError("fixed-input validation runs do not belong in a pilot or formal report")
     key = (row["config"], int(row["seed"]))
@@ -121,7 +155,8 @@ def read_run(row, manifest):
     status = row["status"]
     if status not in STATUSES:
         raise ValueError(f"unresolved or unsupported result {status!r}")
-    if row["verified"] != ("yes" if status == "SAT" else ""):
+    is_sat = status == "SAT"
+    if row["verified"] != ("yes" if is_sat else ""):
         raise ValueError("verified must be yes for SAT and empty otherwise")
     seconds = float(row["solver_seconds"])
     if not isfinite(seconds) or seconds < 0:
@@ -129,7 +164,45 @@ def read_run(row, manifest):
     timeout = manifest["timeout_seconds"]
     if status == "TIMEOUT" and seconds < timeout:
         raise ValueError("solver_seconds disagrees with status and time limit")
-    return key, Run(status, seconds)
+
+    parse_conformity_flag(row, "working_equal", is_sat, require_yes=True)
+    output_equal = parse_conformity_flag(row, "output_equal", is_sat, require_yes=True)
+    parse_conformity_flag(row, "group_a_match", is_sat, require_yes=mask[0] == "1")
+    parse_conformity_flag(row, "group_b_match", is_sat, require_yes=mask[1] == "1")
+    table1_match = parse_conformity_flag(row, "table1_match", is_sat, require_yes=mask[:2] == "11")
+    group_c_match = parse_conformity_flag(row, "group_c_match", is_sat, require_yes=mask[2] == "1")
+
+    if "table1_words" in row:
+        if not is_sat:
+            if row["table1_words"] != "":
+                raise ValueError("table1_words must be empty for non-SAT runs")
+        else:
+            words = parse_optional_uint(row, "table1_words")
+            if words is None or words > 162 or (table1_match is not None and (words == 162) != table1_match):
+                raise ValueError("table1_words must be in 0..162 and agree with table1_match")
+
+    group_c_satisfied = None
+    if "group_c_satisfied" in row:
+        if not is_sat:
+            if row["group_c_satisfied"] != "":
+                raise ValueError("group_c_satisfied must be empty for non-SAT runs")
+        else:
+            group_c_satisfied = parse_optional_uint(row, "group_c_satisfied")
+            if (group_c_satisfied is None or group_c_satisfied > 64
+                    or (group_c_match is not None and (group_c_satisfied == 64) != group_c_match)):
+                raise ValueError("group_c_satisfied must be in 0..64 and agree with group_c_match")
+
+    stats = {field: parse_optional_uint(row, field) for field in STAT_FIELDS}
+    return key, Run(
+        status=status,
+        seconds=seconds,
+        has_conformity=has_conformity,
+        output_equal=output_equal,
+        table1_match=table1_match,
+        group_c_match=group_c_match,
+        group_c_satisfied=group_c_satisfied,
+        **stats,
+    )
 
 
 def read_csv(path, manifest, runs):
@@ -138,16 +211,21 @@ def read_csv(path, manifest, runs):
         fields = reader.fieldnames or []
         if len(fields) != len(set(fields)) or not FIELDS.issubset(fields):
             raise ValueError("CSV requires unique columns including " + ", ".join(sorted(FIELDS)))
+        present_conformity = CONFORMITY_FIELDS & set(fields)
+        if present_conformity and present_conformity != CONFORMITY_FIELDS:
+            raise ValueError("conformity reporting requires columns " + ", ".join(sorted(CONFORMITY_FIELDS)))
+        has_conformity = bool(present_conformity)
         for row in reader:
             try:
                 if None in row or None in row.values():
                     raise ValueError("row length differs from the CSV header")
-                key, run = read_run(row, manifest)
+                key, run = read_run(row, manifest, has_conformity=has_conformity)
                 if key in runs:
                     raise ValueError(f"duplicate configuration/seed {key[0]}/{key[1]}")
             except ValueError as error:
                 raise ValueError(f"{path}, CSV line {reader.line_num}: {error}") from error
             runs[key] = run
+        return has_conformity
 
 
 def read_runs(path, manifest, shards=()):
@@ -163,9 +241,11 @@ def read_runs(path, manifest, shards=()):
                 raise ValueError("shard manifest differs in " + ", ".join(mismatch))
 
     runs = {}
-    read_csv(path, manifest, runs)
+    conformity_flags = [read_csv(path, manifest, runs)]
     for shard_manifest, shard_path in shards:
-        read_csv(shard_path, shard_manifest, runs)
+        conformity_flags.append(read_csv(shard_path, shard_manifest, runs))
+    if len(set(conformity_flags)) > 1:
+        raise ValueError("shard CSVs must consistently include or omit conformity columns")
     configs = manifest.get("configs", CONFIGS)
     missing = [(mask, seed) for mask in configs for seed in manifest["seeds"]
                if (mask, seed) not in runs]
@@ -196,6 +276,13 @@ def sequential_contrasts(runs, seeds, timeout):
         par2 = mean(runs[right, seed].par2(timeout) - runs[left, seed].par2(timeout)
                     for seed in seeds)
         yield f"{left} → {right}", success, par2
+
+
+def format_median_count(values):
+    if not values:
+        return "—"
+    value = median(values)
+    return str(int(value)) if float(value).is_integer() else f"{value:.1f}"
 
 
 def report(manifest, runs):
@@ -229,6 +316,43 @@ def report(manifest, runs):
             print(f"| {name} | {success:.3f} | {par2:.3f} |")
         print("\nNote: Exploratory sequential contrasts compare cumulative constraint additions only; "
               "do not interpret them as independent main effects or interactions.")
+
+    if any(run.has_conformity for run in runs.values()):
+        print("\n| ABC | Verified successes | Output equal | Table 1 path | Group C (64/64) | Group C bits (mean) |")
+        print("| --- | ---: | ---: | ---: | ---: | ---: |")
+        for mask in configs:
+            timely = [runs[mask, seed] for seed in seeds if runs[mask, seed].success(timeout)]
+            count = len(timely)
+            if not count:
+                print(f"| {mask} | 0 | — | — | — | — |")
+                continue
+            out_ok = sum(bool(run.output_equal) for run in timely)
+            t1_ok = sum(bool(run.table1_match) for run in timely)
+            c_ok = sum(bool(run.group_c_match) for run in timely)
+            c_bits = [run.group_c_satisfied for run in timely if run.group_c_satisfied is not None]
+            bits_summary = f"{mean(c_bits):.1f} / 64" if len(c_bits) == count else "—"
+            print(f"| {mask} | {count} | {out_ok}/{count} ({out_ok / count:.1%}) | "
+                  f"{t1_ok}/{count} ({t1_ok / count:.1%}) | {c_ok}/{count} ({c_ok / count:.1%}) | {bits_summary} |")
+
+    if any(any(getattr(run, field) is not None for field in STAT_FIELDS) for run in runs.values()):
+        print("\n| ABC | Runs with stats | Median conflicts | Median decisions | Median propagations | Max RSS (MiB) |")
+        print("| --- | ---: | ---: | ---: | ---: | ---: |")
+        for mask in configs:
+            group = [runs[mask, seed] for seed in seeds]
+            conflicts = [run.conflicts for run in group if run.conflicts is not None]
+            decisions = [run.decisions for run in group if run.decisions is not None]
+            propagations = [run.propagations for run in group if run.propagations is not None]
+            rss = [run.max_rss_bytes for run in group if run.max_rss_bytes is not None]
+            observed = max(len(conflicts), len(decisions), len(propagations), len(rss))
+            med_conf = format_median_count(conflicts)
+            med_dec = format_median_count(decisions)
+            med_prop = format_median_count(propagations)
+            peak_mib = f"{max(rss) / (1024 * 1024):.2f}" if rss else "—"
+            print(f"| {mask} | {observed} | {med_conf} | {med_dec} | {med_prop} | {peak_mib} |")
+
+    if any(run.status == "UNSAT" for run in runs.values()):
+        print("\nWarning: UNSAT observed despite known literature collision witnesses; "
+              "verify encoding and solver setup before interpreting performance.")
 
 
 def main():

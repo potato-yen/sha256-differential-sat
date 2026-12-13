@@ -16,6 +16,7 @@ variable mapping. See the [CNF specification](docs/cnf_encoding_spec.md).
 ├── include/sha256.h        Public API of the SHA-256 reference library
 ├── src/sha256.c            Compression function, message schedule, traces, full hash
 ├── encoder/               SHA-256 collision CNF generation
+├── scripts/               Experiment runners and offline summary reports
 ├── sha256-example.c        Usage example (full hash and 18-step compression)
 ├── tests/
 │   ├── test_sha256.c                 C unit tests and standard test vectors
@@ -61,6 +62,8 @@ make test     # Run C, hashlib, and solver-independent CNF tests
 make test-c   # Run C tests only
 python3 -m encoder build/cnf-18           # Generate CNFs and mapping in a new directory
 make test-cnf-kissat KISSAT=build/kissat-4.0.4/build/kissat
+python3 -m scripts.run_experiment build/pilot-18 --phase pilot --kissat build/kissat-4.0.4/build/kissat
+python3 scripts/summarize_experiment.py build/pilot-18/manifest.json build/pilot-18/runs.csv
 make clean    # Remove build/
 make help     # List available targets
 ```

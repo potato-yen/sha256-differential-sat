@@ -260,3 +260,87 @@ class ExperimentAnalysisTests(unittest.TestCase):
             row["mode"] = "fixed_input"
         with self.assertRaisesRegex(ValueError, "fixed-input validation"):
             self.read()
+
+    def test_conformity_and_solver_statistics_tables_and_validation(self):
+        for row in self.rows:
+            row.update(
+                working_equal="",
+                output_equal="",
+                table1_words="",
+                table1_match="",
+                group_c_satisfied="",
+                group_c_match="",
+                conflicts="100",
+                decisions="200",
+                propagations="3000",
+                max_rss_bytes=str(8 * 1024 * 1024),
+            )
+            if row["config"] == "000" and row["seed"] == 1:
+                row.update(
+                    status="SAT",
+                    solver_seconds=12,
+                    verified="yes",
+                    working_equal="yes",
+                    output_equal="yes",
+                    table1_words="90",
+                    table1_match="no",
+                    group_c_satisfied="40",
+                    group_c_match="no",
+                )
+            if row["config"] == "000" and row["seed"] == 2:
+                # Late SAT: excluded from in-time conformity denominator.
+                row.update(
+                    status="SAT",
+                    solver_seconds=65,
+                    verified="yes",
+                    working_equal="yes",
+                    output_equal="yes",
+                    table1_words="162",
+                    table1_match="yes",
+                    group_c_satisfied="64",
+                    group_c_match="yes",
+                )
+            if row["config"] == "111" and row["seed"] in (1, 2):
+                row.update(
+                    status="SAT",
+                    solver_seconds=5 * row["seed"],
+                    verified="yes",
+                    working_equal="yes",
+                    output_equal="yes",
+                    table1_words="162",
+                    table1_match="yes",
+                    group_c_satisfied="64",
+                    group_c_match="yes",
+                    conflicts=str(1000 * row["seed"]),
+                    max_rss_bytes=str(16 * 1024 * 1024),
+                )
+
+        runs = self.read()
+        rendered = io.StringIO()
+        with redirect_stdout(rendered):
+            report(self.manifest, runs)
+        text = rendered.getvalue()
+        self.assertIn("| 000 | 1 | 1/1 (100.0%) | 0/1 (0.0%) | 0/1 (0.0%) | 40.0 / 64 |", text)
+        self.assertIn("| 001 | 0 | — | — | — | — |", text)
+        self.assertIn("| 111 | 2 | 2/2 (100.0%) | 2/2 (100.0%) | 2/2 (100.0%) | 64.0 / 64 |", text)
+        self.assertIn("| 111 | 5 | 100 | 200 | 3000 | 16.00 |", text)
+
+        sat_111 = next(i for i, r in enumerate(self.rows) if r["config"] == "111" and r["seed"] == 1)
+        timeout_row = next(i for i, r in enumerate(self.rows) if r["status"] == "TIMEOUT")
+        bad_cases = [
+            (sat_111, {"table1_match": "no", "table1_words": "160"}, "table1_match must be yes"),
+            (sat_111, {"group_c_match": "no", "group_c_satisfied": "60"}, "group_c_match must be yes"),
+            (sat_111, {"group_c_satisfied": "63"}, "agree with group_c_match"),
+            (sat_111, {"output_equal": "no"}, "output_equal must be yes"),
+            (timeout_row, {"table1_match": "no"}, "must be empty for non-SAT"),
+            (timeout_row, {"conflicts": "-5"}, "nonnegative integer"),
+        ]
+        for index, updates, pattern in bad_cases:
+            with self.subTest(updates=updates):
+                saved = self.rows[index].copy()
+                self.rows[index].update(updates)
+                try:
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        self.read()
+                finally:
+                    self.rows[index] = saved

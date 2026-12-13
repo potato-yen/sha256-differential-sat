@@ -1,14 +1,14 @@
 # Project Status
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 ## Current Phase
 
-Kissat pipeline integration.
+Pilot and formal experiments (Phase 5).
 
-The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The project uses Kissat 4.0.4 for solver integration and experiments. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands. The next objective is a solver workflow for unfixed inputs.
+The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification and unfixed-input Kissat 4.0.4 pipeline integration are complete. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands.
 
-The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Fixed-input Kissat tests passed locally. The fixed-input batch tool supports parallel runs, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, and paired factorial effects from completed measurement batches. Pilot and formal measurements remain pending.
+The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Both the fixed-input check tool and the unfixed-input experiment runner support parallel runs, reproducible per-seed scheduling, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, paired factorial effects (or reduced 4-configuration sequential contrasts), Table 1 and Group C conformity rates, and solver statistics summaries. Full pilot and formal measurement batches remain pending.
 
 ## Progress
 
@@ -37,8 +37,8 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Implement SHA-256 CNF encoding
 - [x] Validate encoding correctness against the reference implementation
 - [x] Implement the collision model
-- [ ] Integrate Kissat
-- [ ] Decode and independently verify SAT solutions
+- [x] Integrate Kissat
+- [x] Decode and independently verify SAT solutions
 
 ### Phase 4 — Differential Constraints
 
@@ -67,14 +67,15 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - Both known collision pairs satisfy the selected 32 Group C conditions on each message, in addition to A and B. Kissat 4.0.4 returned SAT for both input-fixed pairs in all eight configurations. Decoded witnesses and internal traces matched the C reference.
 - Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 and §6.1 audit](validation/table2_auxiliary_conditions.md) records failed original conditions, unresolved ambiguities, and alternative interpretations, including the six §6.1 W4 free-bit heuristics that remain diagnostic only.
 - Independently verified the published 38-step semi-free-start collision from Alamgir et al. (2024). The [validation report](validation/alamgir2024.md) documents a word-boundary issue in the printed chaining value and summarizes the published success counts.
+- With unfixed message inputs under configuration `111`, Kissat 4.0.4 finds distinct 512-bit message pairs within seconds that decode cleanly through `mapping.json` and pass independent C verification for 18-step standard-IV working/output collision, full Table 1 conformity, and all 64 Group C bit conditions.
 
 ## Open Decisions
 
-- Experimental host and memory limit. The formal timeout follows the recorded pilot outcome under the experiment design.
+- Experimental host, concurrency (`workers`), and memory limit for formal runs. The formal timeout and seed count follow the recorded pilot outcome under the experiment design.
 
 ## Blockers
 
-Kissat search feasibility with unfixed inputs remains unverified.
+None.
 
 ## Maintenance
 

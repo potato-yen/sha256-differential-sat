@@ -1,12 +1,14 @@
 # Project Status
 
-Last updated: 2026-12-11
+Last updated: 2026-12-13
 
 ## Current Phase
 
 Kissat pipeline integration.
 
 The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The project uses Kissat 4.0.4 for solver integration and experiments. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands. The next objective is a solver workflow for unfixed inputs.
+
+The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Fixed-input Kissat tests passed locally. The fixed-input batch tool supports parallel runs, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, and paired factorial effects from completed measurement batches. Pilot and formal measurements remain pending.
 
 ## Progress
 
@@ -64,10 +66,11 @@ The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented d
 - The combined Group A and Group B constraints have known feasible collision solutions under the primary research model.
 - Both known collision pairs satisfy the selected 32 Group C conditions on each message, in addition to A and B. Kissat 4.0.4 returned SAT for both input-fixed pairs in all eight configurations. Decoded witnesses and internal traces matched the C reference.
 - Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 and §6.1 audit](validation/table2_auxiliary_conditions.md) records failed original conditions, unresolved ambiguities, and alternative interpretations, including the six §6.1 W4 free-bit heuristics that remain diagnostic only.
+- Independently verified the published 38-step semi-free-start collision from Alamgir et al. (2024). The [validation report](validation/alamgir2024.md) documents a word-boundary issue in the printed chaining value and summarizes the published success counts.
 
 ## Open Decisions
 
-- Experimental timeout, random seed count, and resource allocation.
+- Experimental host and memory limit. The formal timeout follows the recorded pilot outcome under the experiment design.
 
 ## Blockers
 

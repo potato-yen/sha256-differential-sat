@@ -29,7 +29,8 @@ LIB          = $(BUILD_DIR)/libsha256.a
 LIB_OBJS     = $(BUILD_DIR)/sha256.o
 
 EXAMPLE      = $(BUILD_DIR)/sha256-example
-C_TEST_NAMES = test_sha256 test_literature_collisions test_auxiliary_conditions
+C_TEST_NAMES = test_sha256 test_literature_collisions test_auxiliary_conditions \
+               test_alamgir2024
 C_TESTS      = $(addprefix $(BUILD_DIR)/,$(C_TEST_NAMES))
 RUN_C_TESTS  = $(addprefix run-,$(C_TEST_NAMES))
 HASH_DRIVER  = $(BUILD_DIR)/hash_driver
@@ -44,7 +45,7 @@ OBJS         = $(LIB_OBJS) $(PROGRAMS:=.o)
 vpath %.c src tests
 
 .DELETE_ON_ERROR:
-.PHONY: all example test test-c $(RUN_C_TESTS) test-hashlib test-cnf test-cnf-kissat clean help
+.PHONY: all example test test-c $(RUN_C_TESTS) test-hashlib test-cnf test-cnf-kissat test-experiment-analysis clean help
 
 # ---------------------------------------------------------------------------
 # User-facing targets
@@ -54,7 +55,7 @@ all: $(LIB) $(PROGRAMS)
 example: $(EXAMPLE)
 	$(EXAMPLE)
 
-test: test-c test-hashlib test-cnf
+test: test-c test-hashlib test-cnf test-experiment-analysis
 
 test-c: $(RUN_C_TESTS)
 
@@ -70,6 +71,10 @@ test-cnf: $(CNF_TRACE_DRIVER)
 test-cnf-kissat: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_KISSAT="$(KISSAT)" $(PYTHON) -m unittest discover -s tests -p test_cnf.py
 
+test-experiment-analysis:
+	$(PYTHON) -m unittest discover -s tests -p test_experiment_analysis.py
+	$(PYTHON) -m unittest discover -s tests -p test_fixed_input_checks.py
+
 clean:
 	rm -rf $(BUILD_DIR)
 
@@ -77,11 +82,12 @@ help:
 	@echo "Targets:"
 	@echo "  all           Build library, example, and test binaries (default)"
 	@echo "  example       Build and run sha256-example"
-	@echo "  test          Run C, hashlib, and solver-independent CNF tests"
+	@echo "  test          Run C, hashlib, CNF, and experiment analysis tests"
 	@echo "  test-c        Run C unit, literature-collision, and auxiliary diagnostics"
 	@echo "  test-hashlib  Cross-check against Python hashlib"
 	@echo "  test-cnf      Verify CNF generation and known witnesses without a solver"
 	@echo "  test-cnf-kissat  Verify fixed-input CNFs with Kissat (set KISSAT as needed)"
+	@echo "  test-experiment-analysis  Verify fixed-input checks and experiment summaries"
 	@echo "  clean         Remove $(BUILD_DIR)/"
 
 # ---------------------------------------------------------------------------

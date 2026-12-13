@@ -8,7 +8,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.summarize_experiment import CONFIGS, factorial_effects, read_manifest, read_runs, report
+from scripts.summarize_experiment import (
+    CONFIGS, REDUCED_CONFIGS, factorial_effects, read_manifest, read_runs, report, sequential_contrasts,
+)
 
 
 class ExperimentAnalysisTests(unittest.TestCase):
@@ -120,18 +122,138 @@ class ExperimentAnalysisTests(unittest.TestCase):
         self.assertIn("| 000 | 2 | 0 | 0 | 3 | 1 | 20.0% | 108.000 | 60.000 / 60.000 / 60.000 |", out.getvalue())
 
     def test_shards_require_the_same_execution_profile(self):
-        self.manifest.update(workers=2, solver_options=[],
+        self.manifest.update(workers=2, solver_options=[], git_revision="abc1234", schedule_seed=0,
                              environment={"cpu": "Test CPU", "os": "Test OS", "memory_limit_bytes": 1024})
         for row in self.rows:
             row["workers"] = 2
         shard = self.csv_path.with_name("shard.csv")
         self.write_csv(self.csv_path, [row for row in self.rows if row["seed"] <= 2])
         self.write_csv(shard, [row for row in self.rows if row["seed"] > 2])
-        self.assertEqual(len(read_runs(self.csv_path, self.manifest, [(self.manifest, shard)])), 40)
-        with self.assertRaisesRegex(ValueError, "differs in environment"):
-            read_runs(self.csv_path, self.manifest, [({**self.manifest, "environment": {}}, shard)])
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        manifest = read_manifest(self.manifest_path)
+        self.assertEqual(len(read_runs(self.csv_path, manifest, [(manifest, shard)])), 40)
+        for field, value in (
+            ("environment", {}),
+            ("workers", 4),
+            ("solver_options", ["--quiet"]),
+            ("configs", list(REDUCED_CONFIGS)),
+        ):
+            with self.subTest(field=field):
+                other = {**manifest, field: value}
+                with self.assertRaisesRegex(ValueError, f"differs in .*{field}"):
+                    read_runs(self.csv_path, manifest, [(other, shard)])
         with self.assertRaisesRegex(ValueError, "duplicate"):
-            read_runs(self.csv_path, self.manifest, [(self.manifest, self.csv_path)])
+            read_runs(self.csv_path, manifest, [(manifest, self.csv_path)])
+
+    def test_formal_manifest_requires_execution_environment_and_workers(self):
+        formal = {
+            **self.manifest,
+            "phase": "formal",
+            "seeds": [101, 102],
+            "workers": 4,
+            "environment": {"cpu": "Test CPU", "os": "Linux", "memory_limit_bytes": 4096},
+            "solver_options": ["--time=60"],
+            "git_revision": "4a3b135",
+            "schedule_seed": 7,
+        }
+        rows = [{**row, "seed": seed, "workers": 4}
+                for row in self.rows if row["seed"] == 1 for seed in formal["seeds"]]
+        self.write_csv(self.csv_path, rows)
+        self.manifest_path.write_text(json.dumps(formal), encoding="utf-8")
+        parsed = read_manifest(self.manifest_path)
+        self.assertEqual(len(read_runs(self.csv_path, parsed)), 16)
+
+        for field in ("workers", "environment", "solver_options", "git_revision", "schedule_seed"):
+            with self.subTest(missing=field):
+                incomplete = formal.copy()
+                incomplete.pop(field)
+                self.manifest_path.write_text(json.dumps(incomplete), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, f"formal manifest requires.*{field}"):
+                    read_manifest(self.manifest_path)
+
+        for bad_workers in ({"workers": "2"}, {}):
+            with self.subTest(bad_workers=bad_workers):
+                bad_rows = [{k: v for k, v in row.items() if k != "workers"} | bad_workers for row in rows]
+                self.write_csv(self.csv_path, bad_rows)
+                with self.assertRaisesRegex(ValueError, "row workers must match the manifest"):
+                    read_runs(self.csv_path, parsed)
+
+    def test_reduced_four_config_report_and_sequential_contrasts(self):
+        self.manifest["configs"] = list(REDUCED_CONFIGS)
+        self.manifest["cnf_sha256"] = {mask: self.manifest["cnf_sha256"][mask] for mask in REDUCED_CONFIGS}
+        self.rows = [row for row in self.rows if row["config"] in REDUCED_CONFIGS]
+        for row in self.rows:
+            if row["config"] == "010" and row["seed"] == 1:
+                row.update(status="SAT", solver_seconds=10, verified="yes")
+            if row["config"] == "110" and row["seed"] in (1, 2):
+                row.update(status="SAT", solver_seconds=20, verified="yes")
+            if row["config"] == "111" and row["seed"] in (1, 2, 3):
+                row.update(status="SAT", solver_seconds=30, verified="yes")
+
+        runs = self.read()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            report(self.manifest, runs)
+        text = output.getvalue()
+        self.assertIn("4 configurations, 5 shared seeds", text)
+        self.assertIn("| Exploratory sequential contrast |", text)
+        self.assertIn("do not interpret them as independent main effects or interactions", text)
+        self.assertNotIn("Paired factorial effect", text)
+        contrasts = {name: (success, par2) for name, success, par2
+                     in sequential_contrasts(runs, range(1, 6), 60)}
+        self.assertEqual(contrasts, {
+            "000 → 010": (20.0, -22.0),
+            "010 → 110": (20.0, -18.0),
+            "110 → 111": (20.0, -14.0),
+        })
+        self.assertIn("| 000 → 010 | 20.000 | -22.000 |", text)
+        self.assertIn("| 010 → 110 | 20.000 | -18.000 |", text)
+        self.assertIn("| 110 → 111 | 20.000 | -14.000 |", text)
+
+    def test_reduced_four_config_validation_and_shard_errors(self):
+        self.manifest["configs"] = list(REDUCED_CONFIGS)
+        self.manifest["cnf_sha256"] = {mask: self.manifest["cnf_sha256"][mask] for mask in REDUCED_CONFIGS}
+        self.rows = [row for row in self.rows if row["config"] in REDUCED_CONFIGS]
+
+        with self.subTest("missing reduced row"):
+            removed = self.rows.pop()
+            with self.assertRaisesRegex(ValueError, "missing 1"):
+                self.read()
+            self.rows.append(removed)
+
+        with self.subTest("duplicate reduced row"):
+            self.rows.append(self.rows[0])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                self.read()
+            self.rows.pop()
+
+        with self.subTest("unexpected config in CSV"):
+            original = self.rows[0].copy()
+            self.rows[0] = {**original, "config": "100"}
+            with self.assertRaisesRegex(ValueError, "unexpected configuration/seed 100"):
+                self.read()
+            self.rows[0] = original
+
+        with self.subTest("unsupported config subset in manifest"):
+            bad = {**self.manifest, "configs": ["000", "010", "110"]}
+            self.manifest_path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "full 8-config set or the reduced 4-config set"):
+                read_manifest(self.manifest_path)
+
+        with self.subTest("reject combining 4-config and 8-config shards"):
+            self.manifest.update(workers=2, solver_options=[], git_revision="abc1234", schedule_seed=0,
+                                 environment={"cpu": "Test CPU", "os": "Test OS", "memory_limit_bytes": 1024})
+            for row in self.rows:
+                row["workers"] = 2
+            self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+            reduced_manifest = read_manifest(self.manifest_path)
+            shard = self.csv_path.with_name("shard.csv")
+            self.write_csv(self.csv_path, [row for row in self.rows if row["seed"] <= 2])
+            self.write_csv(shard, [row for row in self.rows if row["seed"] > 2])
+            self.assertEqual(len(read_runs(self.csv_path, reduced_manifest, [(reduced_manifest, shard)])), 20)
+            full_shard = {**reduced_manifest, "configs": list(CONFIGS)}
+            with self.assertRaisesRegex(ValueError, "differs in configs"):
+                read_runs(self.csv_path, reduced_manifest, [(full_shard, shard)])
 
     def test_fixed_input_is_excluded(self):
         for row in self.rows:

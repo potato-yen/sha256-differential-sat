@@ -1,4 +1,4 @@
-"""Summarize a completed eight-configuration experiment from recorded data."""
+"""Summarize a completed eight- or four-configuration experiment from recorded data."""
 
 import argparse
 import csv
@@ -14,6 +14,9 @@ from sys import float_info
 
 
 CONFIGS = tuple(f"{number:03b}" for number in range(8))
+REDUCED_CONFIGS = ("000", "010", "110", "111")
+REDUCED_CONTRASTS = (("000", "010"), ("010", "110"), ("110", "111"))
+FORMAL_MANIFEST_FIELDS = ("workers", "environment", "solver_options", "git_revision", "schedule_seed")
 SEEDS = {"pilot": range(1, 6), "formal": range(101, 131)}
 STATUSES = ("SAT", "UNSAT", "UNKNOWN", "TIMEOUT")
 FIELDS = {"config", "seed", "status", "solver_seconds", "verified",
@@ -38,6 +41,19 @@ def check_digest(digest, name):
         raise ValueError(f"{name} must be a lowercase SHA-256 digest")
 
 
+def canonical_configs(configs):
+    if (not isinstance(configs, list)
+            or any(type(mask) is not str for mask in configs)
+            or len(set(configs)) != len(configs)):
+        raise ValueError("configs must be a list of distinct configuration strings")
+    config_set = frozenset(configs)
+    if config_set == frozenset(CONFIGS):
+        return list(CONFIGS)
+    if config_set == frozenset(REDUCED_CONFIGS):
+        return list(REDUCED_CONFIGS)
+    raise ValueError("configs must be the full 8-config set or the reduced 4-config set (000, 010, 110, 111)")
+
+
 def read_manifest(path):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("phase") not in ("pilot", "formal"):
@@ -45,12 +61,18 @@ def read_manifest(path):
     timeout = manifest.get("timeout_seconds")
     if type(timeout) not in (int, float) or not 0 < timeout <= float_info.max / 2:
         raise ValueError("timeout_seconds must be positive and finite, with a finite PAR2 penalty")
+    configs = canonical_configs(manifest.get("configs", list(CONFIGS)))
+    manifest["configs"] = configs
     seeds = manifest.get("seeds", list(SEEDS[manifest["phase"]]))
     if (not isinstance(seeds, list) or not seeds
             or any(type(seed) is not int or seed < 0 for seed in seeds)
             or len(set(seeds)) != len(seeds)):
         raise ValueError("seeds must be a nonempty list of distinct nonnegative integers")
     manifest["seeds"] = seeds
+    if manifest["phase"] == "formal":
+        missing = [field for field in FORMAL_MANIFEST_FIELDS if field not in manifest]
+        if missing:
+            raise ValueError("formal manifest requires " + ", ".join(missing))
     if "workers" in manifest and (type(manifest["workers"]) is not int or manifest["workers"] < 1):
         raise ValueError("workers must be a positive integer")
     if "environment" in manifest:
@@ -63,13 +85,19 @@ def read_manifest(path):
         options = manifest["solver_options"]
         if not isinstance(options, list) or any(not isinstance(option, str) for option in options):
             raise ValueError("solver_options must be a list of strings")
+    if "git_revision" in manifest:
+        revision = manifest["git_revision"]
+        if not isinstance(revision, str) or not revision.strip():
+            raise ValueError("git_revision must be a nonempty string")
+    if "schedule_seed" in manifest and type(manifest["schedule_seed"]) is not int:
+        raise ValueError("schedule_seed must be an integer")
     if manifest.get("solver_version") != "4.0.4":
         raise ValueError("solver_version must be 4.0.4")
     for field in ("solver_sha256", "mapping_sha256"):
         check_digest(manifest.get(field), field)
     hashes = manifest.get("cnf_sha256")
-    if not isinstance(hashes, dict) or set(hashes) != set(CONFIGS):
-        raise ValueError("cnf_sha256 must contain exactly the eight configurations")
+    if not isinstance(hashes, dict) or set(hashes) != set(configs):
+        raise ValueError("cnf_sha256 must match the configured configurations")
     for mask, digest in hashes.items():
         check_digest(digest, f"cnf_sha256[{mask}]")
     return manifest
@@ -80,7 +108,8 @@ def read_run(row, manifest):
         raise ValueError("fixed-input validation runs do not belong in a pilot or formal report")
     key = (row["config"], int(row["seed"]))
     mask, seed = key
-    if mask not in CONFIGS or seed not in manifest["seeds"]:
+    configs = manifest.get("configs", CONFIGS)
+    if mask not in configs or seed not in manifest["seeds"]:
         raise ValueError(f"unexpected configuration/seed {mask}/{seed}")
     if "workers" in manifest and row.get("workers") != str(manifest["workers"]):
         raise ValueError("row workers must match the manifest")
@@ -126,7 +155,7 @@ def read_runs(path, manifest, shards=()):
         required = {"workers", "environment", "solver_options"}
         if not required.issubset(manifest):
             raise ValueError("combining shards requires workers, environment and solver_options")
-        fields = required | {"phase", "seeds", "timeout_seconds", "solver_version", "solver_sha256",
+        fields = required | {"phase", "configs", "seeds", "timeout_seconds", "solver_version", "solver_sha256",
                              "mapping_sha256", "cnf_sha256", "schedule_seed", "git_revision"}
         for shard_manifest, _ in shards:
             mismatch = sorted(field for field in fields if manifest.get(field) != shard_manifest.get(field))
@@ -137,7 +166,8 @@ def read_runs(path, manifest, shards=()):
     read_csv(path, manifest, runs)
     for shard_manifest, shard_path in shards:
         read_csv(shard_path, shard_manifest, runs)
-    missing = [(mask, seed) for mask in CONFIGS for seed in manifest["seeds"]
+    configs = manifest.get("configs", CONFIGS)
+    missing = [(mask, seed) for mask in configs for seed in manifest["seeds"]
                if (mask, seed) not in runs]
     if missing:
         preview = ", ".join(f"{mask}/{seed}" for mask, seed in missing[:8])
@@ -159,14 +189,23 @@ def factorial_effects(runs, seeds, timeout):
             yield " × ".join("ABC"[index] for index in factors), success * 100, par2
 
 
+def sequential_contrasts(runs, seeds, timeout):
+    for left, right in REDUCED_CONTRASTS:
+        success = mean(runs[right, seed].success(timeout) - runs[left, seed].success(timeout)
+                       for seed in seeds) * 100
+        par2 = mean(runs[right, seed].par2(timeout) - runs[left, seed].par2(timeout)
+                    for seed in seeds)
+        yield f"{left} → {right}", success, par2
+
+
 def report(manifest, runs):
     phase, timeout = manifest["phase"], manifest["timeout_seconds"]
-    seeds = manifest["seeds"]
-    print(f"# Kissat {phase} report\n\n{len(seeds)} shared seeds, {timeout} s timeout per run.\n")
+    configs, seeds = manifest.get("configs", list(CONFIGS)), manifest["seeds"]
+    print(f"# Kissat {phase} report\n\n{len(configs)} configurations, {len(seeds)} shared seeds, {timeout} s timeout per run.\n")
     print("| ABC | SAT | UNSAT | UNKNOWN | TIMEOUT | Late SAT | Success | PAR2 (s) | "
           "Verified times (min / median / max, s) |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for mask in CONFIGS:
+    for mask in configs:
         group = [runs[mask, seed] for seed in seeds]
         counts = Counter(run.status for run in group)
         times = [run.seconds for run in group if run.success(timeout)]
@@ -178,10 +217,18 @@ def report(manifest, runs):
         par2 = mean(run.par2(timeout) for run in group)
         print(f"| {mask} | {statuses} | {late_sat} | {len(times) / len(seeds):.1%} | {par2:.3f} | {distribution} |")
 
-    print("\n| Paired factorial effect | Success (percentage points) | PAR2 (s) |")
-    print("| --- | ---: | ---: |")
-    for name, success, par2 in factorial_effects(runs, seeds, timeout):
-        print(f"| {name} | {success:.3f} | {par2:.3f} |")
+    if tuple(configs) == CONFIGS:
+        print("\n| Paired factorial effect | Success (percentage points) | PAR2 (s) |")
+        print("| --- | ---: | ---: |")
+        for name, success, par2 in factorial_effects(runs, seeds, timeout):
+            print(f"| {name} | {success:.3f} | {par2:.3f} |")
+    else:
+        print("\n| Exploratory sequential contrast | Success (percentage points) | PAR2 (s) |")
+        print("| --- | ---: | ---: |")
+        for name, success, par2 in sequential_contrasts(runs, seeds, timeout):
+            print(f"| {name} | {success:.3f} | {par2:.3f} |")
+        print("\nNote: Exploratory sequential contrasts compare cumulative constraint additions only; "
+              "do not interpret them as independent main effects or interactions.")
 
 
 def main():

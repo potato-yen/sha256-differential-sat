@@ -31,17 +31,17 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 
 ## 試跑與正式量測
 
-**試跑**使用共用 seeds `1–5`、每次 60 秒，共 40 次，單工求解時間上限 40 分鐘。每個 seed 跑全八組，用固定且獨立於 solver seed 的亂數種子打散同一區塊內的執行順序，保存實際順序。確認 Kissat 接受 seed 設定，並觀察不同 seeds 的搜尋統計是否有變化。試跑用來檢查資源上限、輸出解析與兩個主要指標的辨識力。試跑前須通過上述驗證。
+**試跑（Pilot）**以共用 seeds `1–5`、每次 60 秒為初始建議設定（八組共 40 次，單工上限 40 分鐘）。每個 seed 跑齊設定的組別，用固定且獨立於 solver seed 的亂數種子打散同一區塊內的執行順序，保存實際順序。確認 Kissat 接受 seed 設定，並觀察不同 seeds 的搜尋統計是否有變化。試跑用來檢查資源上限、輸出解析與主要指標的辨識力。試跑前須通過上述驗證。
 
-**正式量測**使用共用 seeds `101–130`。若試跑出現逾時，共同時限為 300 秒，其餘情況採 60 秒。求解階段的單工上限分別為 20 小時和 4 小時。正式量測前固定並記錄 Kissat 版本與執行檔雜湊、選項、CPU／OS、併行度、記憶體上限及配置順序的亂數種子。試跑和正式資料分開報告。
+**正式量測（Formal）**使用 30–100 個共用 seeds（如 `101` 起連續編排），確切 seed 數與共同時限依試跑結果、辨識力及運算資源預算決定。正式量測開始前須固定並將 `seeds`、`timeout_seconds`、`configs`、`workers`、`environment`（`cpu`、`os`、`memory_limit_bytes`）、`solver_options`、`git_revision`、`schedule_seed`、Kissat 版本與執行檔雜湊及 CNF／mapping 雜湊寫入 `manifest.json`。試跑和正式資料分開報告。
 
-正式量測以 manifest 為準，記錄 seeds、時限、solver 選項、併行度及硬體環境。若拆分資料，合併前須確認這些設定一致。正式資料收集另須記錄 Git revision、變數／子句數、CNF 生成及驗證時間、完整 Table 1 與 C 的符合情況。Conflicts、decisions、propagations 和最大記憶體用量也屬後續擴充。計時與時限使用 solver wall-clock，CNF 生成、解碼及 C 驗證時間另計。
+正式量測以 manifest 為準，記錄上述參數與環境設定；單批執行即須完整填寫，不同硬體環境、並行度或 solver 設定的數據不得合併為同一份效能報表。若因多機執行而拆分 seeds，合併前須確認這些設定完全一致。正式資料收集另須記錄變數／子句數、CNF 生成及驗證時間、完整 Table 1 與 C 的符合情況。Conflicts、decisions、propagations 和最大記憶體用量也屬後續擴充。計時與時限使用 solver wall-clock，CNF 生成、解碼及 C 驗證時間另計。
 
 ## 結果分析
 
 - **成功率**為時限內取得且通過 C 驗證的碰撞次數，除以該組的量測次數。**PAR2** 對成功筆使用實際求解秒數，其餘筆使用兩倍 timeout，再取平均。超時後正常結束的 SAT 另計為 `Late SAT`，保留供診斷並扣除於時限內成功數。報表也呈現各組的結果狀態計數與成功時間分布。待擴充的路徑符合率以驗證成功的碰撞為分母，零成功時標為不適用。
-- **主效應與交互作用**以共用 seed 做配對。估計 A 的主效應時，在每個 seed 內比較 `100−000`、`101−001`、`110−010`、`111−011`，再取平均。估計 A×B 時，比較 B 開啟與關閉時 A 的效應，並在 C 的兩種狀態下取平均。成功率用百分點、PAR2 用秒呈現。若採用 bootstrap 區間，以 seed 為重抽樣單位，保留每個 seed 的八組觀測。分析方法在正式量測前固定。
-- **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組備案，僅報告沿此順序加入條件時的探索性差異。［[提案的八組設計與縮減備案](proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
+- **主效應與交互作用**在完整八組設計下以共用 seed 做配對。估計 A 的主效應時，在每個 seed 內比較 `100−000`、`101−001`、`110−010`、`111−011`，再取平均。估計 A×B 時，比較 B 開啟與關閉時 A 的效應，並在 C 的兩種狀態下取平均。成功率用百分點、PAR2 用秒呈現。若採用 bootstrap 區間，以 seed 為重抽樣單位，保留每個 seed 的各組觀測。分析方法在正式量測前固定。
+- **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組縮減備案，報表不計算完整因子效應，僅輸出探索性循序對比（exploratory sequential contrasts：`000 → 010`、`010 → 110`、`110 → 111`），且不可解讀為獨立主效應或交互作用。［[提案的八組設計與縮減備案](proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
 
 ## 固定輸入驗收紀錄
 
@@ -70,7 +70,8 @@ python3 -m scripts.run_fixed_input_checks build/fixed-input-checks \
 python3 scripts/summarize_experiment.py manifest.json runs.csv
 ```
 
-- JSON 必填 `phase`（`pilot` 或 `formal`）、正數 `timeout_seconds`、`solver_version`（`4.0.4`）、`solver_sha256`、`mapping_sha256` 以及 `cnf_sha256`。新量測須提供 `seeds` 作為完整的共同 seed 清單。舊資料省略時沿用各階段原訂的 seeds。`cnf_sha256` 包含 `000` 到 `111` 的雜湊，使用小寫十六進位。
-- 合併時可加上 `--shard other-manifest.json other-runs.csv`，可重複指定。各 manifest 須記錄相同的 `workers`、`solver_options` 和 `environment`，後者包含 `cpu`、`os` 與 `memory_limit_bytes`。工具核對兩階段標籤、全批 seed 清單、時限、執行檔與 CNF／mapping 雜湊，並比對已記錄的 `schedule_seed` 與 `git_revision`。合併後每個 `(config, seed)` 只應出現一次，且資料必須完整。
-- CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。當 manifest 宣告 `workers` 時，各列也須記錄同一數字。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
-- 摘要產生前核對資料完整性、時限與 CNF／mapping 來源。標為 `fixed_input` 的驗收資料會被拒絕。輸出包含各組狀態計數、成功率、PAR2、成功樣本的最小／中位／最大時間，以及以 seed 配對的主效應與交互作用。`make test-experiment-analysis` 用合成資料檢查計算與錯誤處理。
+- JSON 必填 `phase`（`pilot` 或 `formal`）、正數 `timeout_seconds`、`solver_version`（`4.0.4`）、`solver_sha256`、`mapping_sha256` 以及 `cnf_sha256`。`configs` 未提供時預設為完整八組（`000`–`111`），亦可指定為縮減四組（`000`、`010`、`110`、`111`）。新量測須提供 `seeds` 作為完整的共同 seed 清單（舊資料省略時沿用預設 `1–5` 或 `101–130`）。`cnf_sha256` 須與 `configs` 一致，包含小寫十六進位雜湊。
+- 當 `phase == "formal"` 時，無論單批或合併，JSON 皆必填 `workers`、`environment`（`cpu`、`os`、`memory_limit_bytes`）、`solver_options`、`git_revision` 及 `schedule_seed`；`pilot` 單批執行時維持寬鬆檢查，有提供時仍驗證格式。
+- 合併時可加上 `--shard other-manifest.json other-runs.csv`，可重複指定。各 manifest 須記錄相同的 `configs`、`seeds`、`timeout_seconds`、`workers`、`solver_options`、`environment`、`git_revision`、`schedule_seed` 與執行檔／CNF／mapping 雜湊；不同硬體環境、並行度、組別設計或 solver 設定的資料不可合併。合併後每個 `(config, seed)` 只應出現一次，且須涵蓋 manifest 指定的所有 `(config, seed)` 組合。
+- CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。正式實驗或 manifest 宣告 `workers` 時，CSV 每列皆須包含 `workers` 且與 manifest 一致。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
+- 摘要產生前核對資料完整性、時限與 CNF／mapping 來源。標為 `fixed_input` 的驗收資料會被拒絕。輸出包含各組狀態計數、成功率、PAR2、成功樣本的最小／中位／最大時間；八組完整設計附帶以 seed 配對的主效應與交互作用，四組縮減設計僅輸出探索性循序對比（`000 → 010`、`010 → 110`、`110 → 111`）。`make test-experiment-analysis` 用合成資料檢查計算與錯誤處理。

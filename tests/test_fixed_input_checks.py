@@ -1,9 +1,11 @@
 """Check that the fixed-input validator pins and verifies all message bits."""
 
+import signal
+from threading import Event
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from scripts.run_fixed_input_checks import decode_fixed_pair, fixed_batch
+from scripts.run_fixed_input_checks import decode_fixed_pair, fixed_batch, schedule, wait_for_solver
 
 
 class FixedInputTests(unittest.TestCase):
@@ -39,3 +41,28 @@ class FixedInputTests(unittest.TestCase):
             decode_fixed_pair(witness(self.literals + [-self.literals[0]]), self.inputs, self.pair)
         with self.assertRaisesRegex(ValueError, "differ"):
             decode_fixed_pair(witness([-self.literals[0], *self.literals[1:]]), self.inputs, self.pair)
+
+    def test_deadline_preserves_normal_exit(self):
+        with patch("scripts.run_fixed_input_checks.monotonic", return_value=11):
+            already_exited = Mock()
+            already_exited.poll.return_value = 10
+            self.assertFalse(wait_for_solver(already_exited, 10, Event()))
+            already_exited.kill.assert_not_called()
+
+            racing_exit = Mock()
+            racing_exit.poll.return_value = None
+            racing_exit.wait.return_value = 10
+            self.assertFalse(wait_for_solver(racing_exit, 10, Event()))
+
+            still_running = Mock()
+            still_running.poll.return_value = None
+            still_running.wait.return_value = -signal.SIGKILL
+            self.assertTrue(wait_for_solver(still_running, 10, Event()))
+            still_running.kill.assert_called_once()
+
+    def test_schedule_is_reproducible_per_seed(self):
+        configs = ["000", "001", "010", "011", "100", "111"]
+        plan = schedule(configs, [17, 42], 5)
+        self.assertEqual(plan, schedule(configs[::-1], [17, 42], 5))
+        self.assertEqual(plan[6:], schedule(configs, [42], 5))
+        self.assertEqual({tuple(job) for job in plan}, {(mask, seed) for mask in configs for seed in (17, 42)})

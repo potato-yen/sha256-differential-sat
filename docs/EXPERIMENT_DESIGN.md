@@ -4,7 +4,7 @@
 
 ## 如何採用論文的方法
 
-Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCaL、加入 programmatic propagation，以及同時加入 propagation 與 inconsistency blocking。每個設定共用 10 個 seeds，每次上限 500,000 秒。本文採用其中的共用 seeds 與一致時間上限來比較八組靜態約束。本專題使用固定 IV 和 Kissat，論文的執行時間只作為原實驗的背景。［[原文 §6.2](https://arxiv.org/html/2406.20072v1#S6.SS2)、[Notion 閱讀筆記](https://app.notion.com/p/428821324f4a80fbad7ee12000141c2b)］
+Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCaL、加入 programmatic propagation，以及同時加入 propagation 與 inconsistency blocking。每個設定共用 10 個 seeds，每次上限 500,000 秒。本文採用其中的共用 seeds 與一致時間上限來比較八組靜態約束。本專題使用固定 IV 和 Kissat，論文的執行時間只作為原實驗的背景。［[原文 §6.2](https://arxiv.org/html/2406.20072v1#S6.SS2)、[文獻驗證報告](validation/alamgir2024.md)］
 
 ## 八組設定
 
@@ -27,7 +27,7 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 
 1. **採用現有的 DIMACS 編碼。** 各組已使用相同基底子句、共用輔助變數定義與變數映射，依 `A`、`B`、`C` 的固定順序附加啟用的條件子句。正式量測前，用基底與映射的雜湊值及附加子句數核對每組輸入。［[CNF 編碼規格](cnf_encoding_spec.md)］
 2. **重用 C 參考實作做正確性檢查。** 既有固定輸入測試以兩組已知碰撞核對八組設定的解碼與 trace，並檢查輸入相同或末態不同的反例。C 組的子句也已逐條比對。這些固定輸入測試單獨執行，正式量測使用未固定訊息的設定。［[C API](../include/sha256.h#L24)、[CNF 測試](../tests/test_cnf.py)］
-3. **用 Python 編排，用 C 驗證。** 由 Python 依配置和 seed 啟動一個新的 Kissat 程序，保存原始輸出。每筆 `SAT` 作業經變數映射解碼後，交給獨立的 C 驗證入口重算碰撞及差分。以 `working` 比對八個暫存器，另記 `output`、完整 Table 1 和選定 C 的符合結果。若無法解碼、C 驗證失敗或已知見證所屬的配置回傳 `UNSAT`，保留紀錄並先排除編碼、資料與工具問題，再解讀效能結果。
+3. **驗收程式與正式量測的進度。** 現有批次程式可平行執行固定輸入的文獻向量，並用 C 驗證末態。離線報表可讀取正式量測的逐次資料。正式資料的產出、完整 Table 1 與選定 C 的符合率仍待擴充。
 
 ## 試跑與正式量測
 
@@ -35,11 +35,11 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 
 **正式量測**使用共用 seeds `101–130`。若試跑出現逾時，共同時限為 300 秒，其餘情況採 60 秒。求解階段的單工上限分別為 20 小時和 4 小時。正式量測前固定並記錄 Kissat 版本與執行檔雜湊、選項、CPU／OS、併行度、記憶體上限及配置順序的亂數種子。試跑和正式資料分開報告。
 
-按 `(config, seed)` 保留一筆紀錄，包含 Git revision、CNF 與映射雜湊、變數／子句數、CNF 生成時間、Kissat 選項、資源上限、執行順序、solver wall-clock 時間及驗證時間。分別記錄 `SAT`、`UNSAT`、`UNKNOWN` 和 `TIMEOUT`，另外保留程序或驗證錯誤。若可取得，保留 conflicts、decisions、propagations 和最大的記憶體用量。計時與 timeout 共用同一個 solver wall-clock 口徑，CNF 生成、解碼及 C 驗證另行計時。
+正式量測以 manifest 為準，記錄 seeds、時限、solver 選項、併行度及硬體環境。若拆分資料，合併前須確認這些設定一致。正式資料收集另須記錄 Git revision、變數／子句數、CNF 生成及驗證時間、完整 Table 1 與 C 的符合情況。Conflicts、decisions、propagations 和最大記憶體用量也屬後續擴充。計時與時限使用 solver wall-clock，CNF 生成、解碼及 C 驗證時間另計。
 
 ## 結果分析
 
-- **成功率**為時限內取得且通過 C 驗證的碰撞次數，除以該組的量測次數。**PAR2** 對成功筆使用實際求解秒數，其餘筆使用兩倍 timeout，再取平均。另呈現各組的結果狀態計數與時間分布。完整 Table 1 及選定 C 的符合率以驗證成功的碰撞為分母，零成功時標為不適用。
+- **成功率**為時限內取得且通過 C 驗證的碰撞次數，除以該組的量測次數。**PAR2** 對成功筆使用實際求解秒數，其餘筆使用兩倍 timeout，再取平均。超時後正常結束的 SAT 另計為 `Late SAT`，保留供診斷並扣除於時限內成功數。報表也呈現各組的結果狀態計數與成功時間分布。待擴充的路徑符合率以驗證成功的碰撞為分母，零成功時標為不適用。
 - **主效應與交互作用**以共用 seed 做配對。估計 A 的主效應時，在每個 seed 內比較 `100−000`、`101−001`、`110−010`、`111−011`，再取平均。估計 A×B 時，比較 B 開啟與關閉時 A 的效應，並在 C 的兩種狀態下取平均。成功率用百分點、PAR2 用秒呈現。若採用 bootstrap 區間，以 seed 為重抽樣單位，保留每個 seed 的八組觀測。分析方法在正式量測前固定。
 - **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組備案，僅報告沿此順序加入條件時的探索性差異。［[提案的八組設計與縮減備案](proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
 
@@ -58,9 +58,9 @@ python3 -m scripts.run_fixed_input_checks build/fixed-input-checks \
   --kissat build/kissat-4.0.4/build/kissat
 ```
 
-- `--workers` 是 `--jobs` 的別名，兩者都指定同時執行的 Kissat 數量。省略 `--configs` 時涵蓋八組。
-- 每個 `<config>/<seed>/attempt-*` 保留原始 `stdout.log`、`stderr.log` 及完成時的 `result.json`。批次的 `manifest.json` 固定參數與檔案雜湊，`runs.csv` 彙整最新的逐次結果。CSV 標記 `mode=fixed_input`，屬於驗收資料。
-- 中斷後使用同一輸出目錄與參數重跑，可以調整 worker 數。已完成且沒有執行錯誤的工作會跳過，包含逾時結果。重試保留先前的 attempt 日誌。若要修改時限、向量、配置或 seed 清單，使用新目錄。
+- `--workers` 是 `--jobs` 的別名，兩者都指定同時執行的 Kissat 數量。省略 `--configs` 時涵蓋八組。新批次以 `--schedule-seed`（預設 `0`）重現每個 solver seed 內的組別亂序，manifest 保存預定順序。
+- 每個 `<config>/<seed>/attempt-*` 保留原始 `stdout.log`、`stderr.log` 及完成時的 `result.json`。`runs.csv` 按實際開始時間彙整每項工作的最新結果。`input_mapping_sha256` 僅對固定輸入的位元映射計算。正式資料的 `mapping_sha256` 對完整的 `mapping.json` bytes 計算。驗收 CSV 標記 `mode=fixed_input`。
+- 中斷後使用同一輸出目錄與參數重跑，固定輸入驗收可以調整 worker 數。已完成且沒有執行錯誤的工作會跳過，包含逾時結果。正常退出的結果會保留原始狀態及時間。重試保留先前的 attempt 日誌。若要修改時限、向量、配置或 seed 清單，使用新目錄。
 
 ## 從逐次資料重算報告
 
@@ -70,6 +70,7 @@ python3 -m scripts.run_fixed_input_checks build/fixed-input-checks \
 python3 scripts/summarize_experiment.py manifest.json runs.csv
 ```
 
-- JSON 必填 `phase`（`pilot` 或 `formal`）、`timeout_seconds`、`solver_version`（`4.0.4`）、`solver_sha256`、`mapping_sha256` 以及 `cnf_sha256`。`cnf_sha256` 為配置到雜湊的對照物件，包含 `000` 到 `111`。雜湊使用小寫十六進位。其餘實驗環境與版本欄位可與 manifest 一併保存。
-- CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。每列按實際執行順序保存。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
+- JSON 必填 `phase`（`pilot` 或 `formal`）、正數 `timeout_seconds`、`solver_version`（`4.0.4`）、`solver_sha256`、`mapping_sha256` 以及 `cnf_sha256`。新量測須提供 `seeds` 作為完整的共同 seed 清單。舊資料省略時沿用各階段原訂的 seeds。`cnf_sha256` 包含 `000` 到 `111` 的雜湊，使用小寫十六進位。
+- 合併時可加上 `--shard other-manifest.json other-runs.csv`，可重複指定。各 manifest 須記錄相同的 `workers`、`solver_options` 和 `environment`，後者包含 `cpu`、`os` 與 `memory_limit_bytes`。工具核對兩階段標籤、全批 seed 清單、時限、執行檔與 CNF／mapping 雜湊，並比對已記錄的 `schedule_seed` 與 `git_revision`。合併後每個 `(config, seed)` 只應出現一次，且資料必須完整。
+- CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。當 manifest 宣告 `workers` 時，各列也須記錄同一數字。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
 - 摘要產生前核對資料完整性、時限與 CNF／mapping 來源。標為 `fixed_input` 的驗收資料會被拒絕。輸出包含各組狀態計數、成功率、PAR2、成功樣本的最小／中位／最大時間，以及以 seed 配對的主效應與交互作用。`make test-experiment-analysis` 用合成資料檢查計算與錯誤處理。

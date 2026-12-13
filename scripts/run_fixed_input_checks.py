@@ -6,10 +6,11 @@ import csv
 from datetime import datetime, timezone
 import fcntl
 from hashlib import sha256
-from itertools import chain, product
+from itertools import chain
 import json
 from math import isfinite
 from pathlib import Path
+import random
 import shutil
 import signal
 import subprocess
@@ -23,7 +24,7 @@ from scripts.summarize_experiment import CONFIGS
 
 
 FIELDS = ("mode", "config", "seed", "pair", "status", "solver_seconds", "verified",
-          "workers", "started_at", "finished_at", "cnf_sha256", "mapping_sha256", "attempt", "error")
+          "workers", "started_at", "finished_at", "cnf_sha256", "input_mapping_sha256", "attempt", "error")
 
 
 def digest(data):
@@ -93,38 +94,54 @@ def decode_fixed_pair(stdout, inputs, expected):
     return decoded
 
 
+def schedule(configs, seeds, schedule_seed):
+    jobs = []
+    for seed in seeds:
+        block = sorted(configs)
+        random.Random(f"{schedule_seed}:{seed}").shuffle(block)
+        jobs.extend([mask, seed] for mask in block)
+    return jobs
+
+
+def wait_for_solver(solver, deadline, stop):
+    """Return whether the expired deadline required killing the process."""
+    while not stop.is_set():
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            if solver.poll() is not None:
+                return False
+            solver.kill()
+            # Preserve the normal result if the process exited before kill arrived.
+            return solver.wait() == -signal.SIGKILL
+        try:
+            solver.wait(timeout=min(remaining, 0.1))
+        except subprocess.TimeoutExpired:
+            continue
+        return False
+    solver.kill()
+    solver.wait()
+    return False
+
+
 def run_job(job, mask, seed, args, inputs, pair, formula, stop):
     if stop.is_set():
         return
     attempt = Path(mkdtemp(prefix="attempt-", dir=job))
     row = dict(mode="fixed_input", config=mask, seed=seed, pair=args.pair, status="ERROR",
                solver_seconds="", verified="", workers=args.jobs,
-               started_at=datetime.now(timezone.utc).isoformat(), cnf_sha256=digest(formula),
-               mapping_sha256=digest(json.dumps(inputs).encode()), attempt=attempt.name, error="")
+               cnf_sha256=digest(formula), input_mapping_sha256=digest(json.dumps(inputs).encode()),
+               attempt=attempt.name, error="")
     problem = attempt / "fixed.cnf"
     problem.write_bytes(formula)
     stdout = attempt / "stdout.log"
+    row["started_at"] = datetime.now(timezone.utc).isoformat()
     start = monotonic()
     try:
         with stdout.open("wb") as output, (attempt / "stderr.log").open("wb") as errors:
             with subprocess.Popen([args.kissat, f"--seed={seed}", problem], stdout=output, stderr=errors) as solver:
-                while True:
-                    remaining = args.timeout - (monotonic() - start)
-                    if stop.is_set() or remaining <= 0:
-                        solver.kill()
-                        solver.wait()
-                        if stop.is_set():
-                            return
-                        row.update(status="TIMEOUT", solver_seconds=monotonic() - start)
-                        break
-                    try:
-                        solver.wait(timeout=min(remaining, 0.1))
-                    except subprocess.TimeoutExpired:
-                        continue
-                    row["solver_seconds"] = monotonic() - start
-                    if row["solver_seconds"] > args.timeout:
-                        row["status"] = "TIMEOUT"
-                    break
+                if wait_for_solver(solver, start + args.timeout, stop):
+                    row["status"] = "TIMEOUT"
+                row["solver_seconds"] = monotonic() - start
 
         if stop.is_set():
             return
@@ -153,8 +170,15 @@ def run_job(job, mask, seed, args, inputs, pair, formula, stop):
 
 
 def existing_results(jobs):
-    return {key: json.loads((job / "result.json").read_text(encoding="utf-8"))
-            for key, job in jobs.items() if (job / "result.json").exists()}
+    results = {}
+    for key, job in jobs.items():
+        path = job / "result.json"
+        if path.exists():
+            row = json.loads(path.read_text(encoding="utf-8"))
+            if "mapping_sha256" in row:
+                row["input_mapping_sha256"] = row.pop("mapping_sha256")
+            results[key] = row
+    return results
 
 
 def run_batch(args):
@@ -162,18 +186,30 @@ def run_batch(args):
     version = subprocess.check_output([args.kissat, "--version"], text=True).strip()
     if version != "4.0.4":
         raise ValueError(f"expected Kissat 4.0.4, got {version!r}")
+    schedule_seed = 0 if args.schedule_seed is None else args.schedule_seed
+    planned = schedule(args.configs, args.seeds, schedule_seed)
     manifest = dict(mode="fixed_input", configs=args.configs, seeds=args.seeds, pair=args.pair,
                     timeout_seconds=args.timeout, solver_version=version,
+                    schedule_seed=schedule_seed, planned_jobs=planned,
                     solver_sha256=digest(Path(args.kissat).read_bytes()),
                     c_driver_sha256=digest(Path(args.trace_driver).read_bytes()),
-                    mapping_sha256=digest(json.dumps(inputs).encode()),
+                    input_mapping_sha256=digest(json.dumps(inputs).encode()),
                     cnf_sha256={mask: digest(data) for mask, data in formulas.items()})
     path = args.output / "manifest.json"
-    if path.exists() and json.loads(path.read_text(encoding="utf-8")) != manifest:
-        raise ValueError("output manifest differs; use the original parameters or a new directory")
-    if not path.exists():
+    if path.exists():
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        if stored != manifest:
+            legacy = manifest.copy()
+            legacy.pop("schedule_seed")
+            legacy.pop("planned_jobs")
+            legacy["mapping_sha256"] = legacy.pop("input_mapping_sha256")
+            if stored != legacy or args.schedule_seed is not None:
+                raise ValueError("output manifest differs; use the original parameters or a new directory")
+            # Older batches resume with their original configuration-major order.
+            planned = [(mask, seed) for mask in args.configs for seed in args.seeds]
+    else:
         save_json(path, manifest)
-    jobs = {(mask, seed): args.output / mask / str(seed) for mask, seed in product(args.configs, args.seeds)}
+    jobs = {(mask, seed): args.output / mask / str(seed) for mask, seed in planned}
     existing = existing_results(jobs)
     stop = Event()
     interrupted = False
@@ -199,7 +235,7 @@ def run_batch(args):
     def write_csv(stream):
         writer = csv.DictWriter(stream, FIELDS)
         writer.writeheader()
-        writer.writerows(results.values())
+        writer.writerows(sorted(results.values(), key=lambda row: (row["started_at"], row["config"], row["seed"])))
 
     atomic_write(args.output / "runs.csv", write_csv)
     bad = sum(bool(row["error"]) for row in results.values())
@@ -214,6 +250,7 @@ def main():
     parser.add_argument("--seeds", nargs="+", type=int, required=True)
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--jobs", "--workers", type=int, default=1)
+    parser.add_argument("--schedule-seed", type=int, help="shuffle configurations per seed (default 0 for new batches)")
     parser.add_argument("--pair", type=int, choices=(3, 4), default=3)
     parser.add_argument("--kissat", default="kissat")
     parser.add_argument("--trace-driver", default="build/cnf_trace_driver")
@@ -225,6 +262,9 @@ def main():
     args.kissat = shutil.which(args.kissat)
     if not args.kissat:
         parser.error("Kissat executable not found")
+    args.trace_driver = shutil.which(args.trace_driver)
+    if not args.trace_driver:
+        parser.error("C trace driver executable not found")
 
     def interrupt(_signal, _frame):
         raise KeyboardInterrupt

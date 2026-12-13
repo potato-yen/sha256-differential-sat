@@ -31,9 +31,9 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 
 ## 試跑與正式量測
 
-**試跑建議**是每組 5 個共用 seeds、每次 60 秒，共 40 次，單工求解時間上限 40 分鐘。每個 seed 跑全八組，用固定且獨立於 solver seed 的亂數種子打散同一區塊內的執行順序，保存實際順序。確認 Kissat 接受 seed 設定，並觀察不同 seeds 的搜尋統計是否有變化。試跑用來檢查資源上限、輸出解析與兩個主要指標的辨識力。試跑前須通過上述驗證。
+**試跑**使用共用 seeds `1–5`、每次 60 秒，共 40 次，單工求解時間上限 40 分鐘。每個 seed 跑全八組，用固定且獨立於 solver seed 的亂數種子打散同一區塊內的執行順序，保存實際順序。確認 Kissat 接受 seed 設定，並觀察不同 seeds 的搜尋統計是否有變化。試跑用來檢查資源上限、輸出解析與兩個主要指標的辨識力。試跑前須通過上述驗證。
 
-正式實驗前固定 Kissat 版本或執行檔雜湊、選項、CPU／OS、併行度、timeout、記憶體上限、配置順序的亂數種子與正式 seeds 清單。沿用提案的每組約 30–100 seeds 規模，依試跑和總預算決定；使用與試跑分開的 seeds。以每組 30 個 seeds、每次 300 秒為例，求解階段的單工上限是 `8 × 30 × 300 秒 = 20 小時`。例中的數值供排程估算，正式上限留待試跑決定。
+**正式量測**使用共用 seeds `101–130`。若試跑出現逾時，共同時限為 300 秒，其餘情況採 60 秒。求解階段的單工上限分別為 20 小時和 4 小時。正式量測前固定並記錄 Kissat 版本與執行檔雜湊、選項、CPU／OS、併行度、記憶體上限及配置順序的亂數種子。試跑和正式資料分開報告。
 
 按 `(config, seed)` 保留一筆紀錄，包含 Git revision、CNF 與映射雜湊、變數／子句數、CNF 生成時間、Kissat 選項、資源上限、執行順序、solver wall-clock 時間及驗證時間。分別記錄 `SAT`、`UNSAT`、`UNKNOWN` 和 `TIMEOUT`，另外保留程序或驗證錯誤。若可取得，保留 conflicts、decisions、propagations 和最大的記憶體用量。計時與 timeout 共用同一個 solver wall-clock 口徑，CNF 生成、解碼及 C 驗證另行計時。
 
@@ -42,3 +42,34 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 - **成功率**為時限內取得且通過 C 驗證的碰撞次數，除以該組的量測次數。**PAR2** 對成功筆使用實際求解秒數，其餘筆使用兩倍 timeout，再取平均。另呈現各組的結果狀態計數與時間分布。完整 Table 1 及選定 C 的符合率以驗證成功的碰撞為分母，零成功時標為不適用。
 - **主效應與交互作用**以共用 seed 做配對。估計 A 的主效應時，在每個 seed 內比較 `100−000`、`101−001`、`110−010`、`111−011`，再取平均。估計 A×B 時，比較 B 開啟與關閉時 A 的效應，並在 C 的兩種狀態下取平均。成功率用百分點、PAR2 用秒呈現。若採用 bootstrap 區間，以 seed 為重抽樣單位，保留每個 seed 的八組觀測。分析方法在正式量測前固定。
 - **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組備案，僅報告沿此順序加入條件時的探索性差異。［[提案的八組設計與縮減備案](proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
+
+## 固定輸入驗收紀錄
+
+使用 Kissat 4.0.4（`8af8e56f174b778aef3aa45af9f739b2a5f492c2`），由 GCC 16.2.1 編譯。此本機執行檔的 SHA-256 為 `e69c4eb02172d1eda9a4d1ca7ca406979334db2f7de470a524a290a876f75038`。`make test-cnf-kissat KISSAT=build/kissat-4.0.4/build/kissat` 的 8 個測試全部通過，包含兩個文獻碰撞對在八組配置的固定輸入驗證、兩個 `UNSAT` 反例，以及固定輸入電路的 trace 和反例檢查。
+
+## 批次執行已知向量驗收
+
+驗收執行器使用 Sanadhya & Sarkar 的已發表向量，預設選 Table 3，`--pair 4` 選 Table 4。每個工作固定兩份訊息的全部輸入位元後執行 Kissat。SAT 回傳的訊息必須與所選向量一致，且由 C 重算的最終工作狀態和壓縮輸出必須各自相等。
+
+```sh
+make build/cnf_trace_driver
+python3 -m scripts.run_fixed_input_checks build/fixed-input-checks \
+  --configs 000 111 --seeds 1 2 --timeout 60 --jobs 2 \
+  --kissat build/kissat-4.0.4/build/kissat
+```
+
+- `--workers` 是 `--jobs` 的別名，兩者都指定同時執行的 Kissat 數量。省略 `--configs` 時涵蓋八組。
+- 每個 `<config>/<seed>/attempt-*` 保留原始 `stdout.log`、`stderr.log` 及完成時的 `result.json`。批次的 `manifest.json` 固定參數與檔案雜湊，`runs.csv` 彙整最新的逐次結果。CSV 標記 `mode=fixed_input`，屬於驗收資料。
+- 中斷後使用同一輸出目錄與參數重跑，可以調整 worker 數。已完成且沒有執行錯誤的工作會跳過，包含逾時結果。重試保留先前的 attempt 日誌。若要修改時限、向量、配置或 seed 清單，使用新目錄。
+
+## 從逐次資料重算報告
+
+使用 [報表工具](../scripts/summarize_experiment.py) 讀取同一階段的 JSON manifest 與 CSV。工具讀取已有的量測紀錄，由來源資料提供 SAT 的獨立驗證結果。
+
+```sh
+python3 scripts/summarize_experiment.py manifest.json runs.csv
+```
+
+- JSON 必填 `phase`（`pilot` 或 `formal`）、`timeout_seconds`、`solver_version`（`4.0.4`）、`solver_sha256`、`mapping_sha256` 以及 `cnf_sha256`。`cnf_sha256` 為配置到雜湊的對照物件，包含 `000` 到 `111`。雜湊使用小寫十六進位。其餘實驗環境與版本欄位可與 manifest 一併保存。
+- CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。每列按實際執行順序保存。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
+- 摘要產生前核對資料完整性、時限與 CNF／mapping 來源。標為 `fixed_input` 的驗收資料會被拒絕。輸出包含各組狀態計數、成功率、PAR2、成功樣本的最小／中位／最大時間，以及以 seed 配對的主效應與交互作用。`make test-experiment-analysis` 用合成資料檢查計算與錯誤處理。

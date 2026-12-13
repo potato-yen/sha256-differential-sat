@@ -8,7 +8,7 @@ Kissat pipeline integration.
 
 The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification is complete. The project uses Kissat 4.0.4 for solver integration and experiments. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands. The next objective is a solver workflow for unfixed inputs.
 
-The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. The proposed pilot follows solver workflow integration and will inform the formal run parameters.
+The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Fixed-input Kissat tests passed locally. The fixed-input batch tool supports parallel runs, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, and paired factorial effects from completed measurement batches. Pilot and formal measurements remain pending.
 
 ## Progress
 
@@ -70,7 +70,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 
 ## Open Decisions
 
-- Experimental timeout, random seed count, and resource allocation.
+- Experimental host and memory limit. The formal timeout follows the recorded pilot outcome under the experiment design.
 
 ## Blockers
 

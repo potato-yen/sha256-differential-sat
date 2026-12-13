@@ -22,7 +22,8 @@ from tempfile import mkdtemp
 from threading import Event
 from time import monotonic
 
-from encoder.__main__ import write_batch
+from encoder.__main__ import clause_body, write_batch
+from encoder.collision import encode_collision
 from scripts.summarize_experiment import CONFIGS, SEEDS, canonical_configs
 
 
@@ -101,6 +102,14 @@ def verify_cnf_batch(cnf_dir, configs):
     validate_mapping(mapping)
     nvars = mapping["nvars"]
 
+    cnf, _messages, groups = encode_collision()
+    expected_base_body = clause_body(cnf.clauses)
+    expected_group_bodies = [clause_body(group) for group in groups]
+    if (cnf.nvars != nvars
+            or len(cnf.clauses) != BASE_CLAUSES
+            or tuple(len(group) for group in groups) != GROUP_CLAUSES):
+        raise ValueError("encoder output disagrees with expected 18-step CNF dimensions")
+
     base_raw = (cnf_dir / "abc-000.cnf").read_bytes()
     base_lines = base_raw.splitlines(keepends=True)
     expected_base_header = [
@@ -113,6 +122,8 @@ def verify_cnf_batch(cnf_dir, configs):
     base_body = b"".join(base_lines[3:])
     if digest(base_body) != mapping.get("base_body_sha256"):
         raise ValueError("abc-000.cnf body digest disagrees with mapping.json base_body_sha256")
+    if base_body != expected_base_body:
+        raise ValueError("abc-000.cnf base clauses do not match the expected encoder output")
 
     cnf_paths, cnf_hashes, nclauses = {}, {}, {}
     for mask in configs:
@@ -129,6 +140,11 @@ def verify_cnf_batch(cnf_dir, configs):
             raise ValueError(f"abc-{mask}.cnf header or clause count mismatch")
         if b"".join(lines[3:3 + BASE_CLAUSES]) != base_body:
             raise ValueError(f"abc-{mask}.cnf does not share the exact base CNF prefix")
+        expected_extra = b"".join(
+            expected_group_bodies[index] for index, flag in enumerate(mask) if flag == "1"
+        )
+        if b"".join(lines[3 + BASE_CLAUSES:]) != expected_extra:
+            raise ValueError(f"abc-{mask}.cnf additional constraint clauses do not match group {mask}")
         cnf_paths[mask] = path
         cnf_hashes[mask] = digest(raw)
         nclauses[mask] = clauses
@@ -183,22 +199,18 @@ def resolve_memory_limit(requested_bytes):
     if requested_bytes is not None:
         if requested_bytes < 1:
             raise ValueError("memory_limit_bytes must be a positive integer")
-        if not hasattr(resource, "prlimit") or not hasattr(resource, "RLIMIT_AS"):
-            raise ValueError("enforcing --memory-limit-bytes requires Linux prlimit(RLIMIT_AS) support")
+        if platform.system() != "Linux" or not hasattr(resource, "RLIMIT_AS"):
+            raise ValueError("enforcing --memory-limit-bytes requires Linux RLIMIT_AS support")
+        prlimit_bin = shutil.which("prlimit")
+        if not prlimit_bin:
+            raise ValueError("enforcing --memory-limit-bytes requires the util-linux prlimit executable")
         if hard not in (-1, infinity) and requested_bytes > hard:
             raise ValueError("requested --memory-limit-bytes exceeds system hard RLIMIT_AS")
-        return int(requested_bytes), True
+        limit = int(requested_bytes)
+        return limit, True, [prlimit_bin, f"--as={limit}", "--"]
     if soft not in (-1, infinity) and soft > 0:
-        return int(soft), True
-    return detect_total_memory_bytes(), False
-
-
-def apply_child_memory_limit(pid, limit_bytes):
-    infinity = getattr(resource, "RLIM_INFINITY", -1)
-    with suppress(ProcessLookupError):
-        _, hard = resource.prlimit(pid, resource.RLIMIT_AS)
-        new_hard = limit_bytes if hard in (-1, infinity) else min(limit_bytes, hard)
-        resource.prlimit(pid, resource.RLIMIT_AS, (limit_bytes, new_hard))
+        return int(soft), True, []
+    return detect_total_memory_bytes(), False, []
 
 
 def detect_git_revision(override=None):
@@ -326,7 +338,7 @@ def csv_row(record):
 
 
 def run_job(job, order, mask, seed, args, mapping, mapping_sha, cnf_path, cnf_sha, nclauses,
-            enforce_mem_bytes, stop):
+            solver_prefix, stop):
     if stop.is_set():
         return
     attempt = Path(mkdtemp(prefix="attempt-", dir=job))
@@ -362,14 +374,12 @@ def run_job(job, order, mask, seed, args, mapping, mapping_sha, cnf_path, cnf_sh
     )
     stdout = attempt / "stdout.log"
     stderr = attempt / "stderr.log"
-    command = [args.kissat, f"--seed={seed}", *args.solver_option, str(cnf_path)]
+    command = [*solver_prefix, args.kissat, f"--seed={seed}", *args.solver_option, str(cnf_path)]
     row["started_at"] = datetime.now(timezone.utc).isoformat()
     start = monotonic()
     try:
         with stdout.open("wb") as out_stream, stderr.open("wb") as err_stream:
             with subprocess.Popen(command, stdout=out_stream, stderr=err_stream) as solver:
-                if enforce_mem_bytes is not None:
-                    apply_child_memory_limit(solver.pid, enforce_mem_bytes)
                 timed_out = wait_for_solver(solver, start + args.timeout, stop)
                 row["solver_seconds"] = monotonic() - start
 
@@ -434,20 +444,16 @@ def existing_results(jobs):
 
 
 def run_batch(args):
-    version = subprocess.check_output([args.kissat, "--version"], text=True).strip()
-    if version != "4.0.4":
-        raise ValueError(f"expected Kissat 4.0.4, got {version!r}")
-
-    configs = canonical_configs(args.configs) if args.phase == "formal" else [
-        mask for mask in CONFIGS if mask in args.configs
-    ]
+    configs = canonical_configs(args.configs, phase=args.phase)
     seeds = list(SEEDS[args.phase]) if args.seeds is None else list(args.seeds)
     shard_seeds = list(seeds) if args.shard_seeds is None else list(args.shard_seeds)
     if not set(shard_seeds).issubset(seeds):
         raise ValueError("--shard-seeds must be a subset of --seeds")
 
-    memory_limit_bytes, enforced = resolve_memory_limit(args.memory_limit_bytes)
-    enforce_child_bytes = memory_limit_bytes if args.memory_limit_bytes is not None else None
+    memory_limit_bytes, enforced, solver_prefix = resolve_memory_limit(args.memory_limit_bytes)
+    version = subprocess.check_output([*solver_prefix, args.kissat, "--version"], text=True).strip()
+    if version != "4.0.4":
+        raise ValueError(f"expected Kissat 4.0.4, got {version!r}")
     environment = {
         "cpu": detect_cpu(),
         "os": platform.platform(),
@@ -508,7 +514,7 @@ def run_batch(args):
                 job.mkdir(parents=True, exist_ok=True)
                 futures.append(pool.submit(
                     run_job, job, order, mask, seed, args, mapping, mapping_sha,
-                    cnf_paths[mask], cnf_hashes[mask], nclauses[mask], enforce_child_bytes, stop,
+                    cnf_paths[mask], cnf_hashes[mask], nclauses[mask], solver_prefix, stop,
                 ))
             for future in futures:
                 future.result()

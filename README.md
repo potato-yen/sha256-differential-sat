@@ -39,6 +39,7 @@ variable mapping. See the [CNF specification](docs/cnf_encoding_spec.md).
 - A C11 compiler (GCC or Clang), Make, and `ar`
 - Python 3.9+ for CNF generation and tests (standard library only)
 - Kissat 4.0.4 for solver verification and experiments
+- `util-linux` (`prlimit`) on Linux when enforcing `--memory-limit-bytes`
 
 ## Kissat setup on Ubuntu
 

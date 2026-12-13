@@ -1,4 +1,4 @@
-"""Summarize a completed eight- or four-configuration experiment from recorded data."""
+"""Summarize a completed pilot or formal experiment from recorded data."""
 
 import argparse
 import csv
@@ -16,7 +16,12 @@ from sys import float_info
 CONFIGS = tuple(f"{number:03b}" for number in range(8))
 REDUCED_CONFIGS = ("000", "010", "110", "111")
 REDUCED_CONTRASTS = (("000", "010"), ("010", "110"), ("110", "111"))
-FORMAL_MANIFEST_FIELDS = ("workers", "environment", "solver_options", "git_revision", "schedule_seed")
+FORMAL_MANIFEST_FIELDS = (
+    "workers", "environment", "solver_options", "git_revision", "schedule_seed", "c_driver_sha256",
+)
+RUNNER_MANIFEST_FIELDS = (
+    "shard_seeds", "planned_jobs", "nvars", "nclauses", "cnf_generation_seconds",
+)
 SEEDS = {"pilot": range(1, 6), "formal": range(101, 131)}
 STATUSES = ("SAT", "UNSAT", "UNKNOWN", "TIMEOUT")
 FIELDS = {"config", "seed", "status", "solver_seconds", "verified",
@@ -52,17 +57,30 @@ def check_digest(digest, name):
         raise ValueError(f"{name} must be a lowercase SHA-256 digest")
 
 
-def canonical_configs(configs):
+def canonical_configs(configs, phase="formal"):
     if (not isinstance(configs, list)
+            or not configs
             or any(type(mask) is not str for mask in configs)
             or len(set(configs)) != len(configs)):
-        raise ValueError("configs must be a list of distinct configuration strings")
+        raise ValueError("configs must be a nonempty list of distinct configuration strings")
     config_set = frozenset(configs)
+    if not config_set.issubset(CONFIGS):
+        raise ValueError("configs must contain valid 3-bit ABC configurations")
     if config_set == frozenset(CONFIGS):
         return list(CONFIGS)
     if config_set == frozenset(REDUCED_CONFIGS):
         return list(REDUCED_CONFIGS)
-    raise ValueError("configs must be the full 8-config set or the reduced 4-config set (000, 010, 110, 111)")
+    if phase == "formal":
+        raise ValueError("formal configs must be the full 8-config set or the reduced 4-config set (000, 010, 110, 111)")
+    return [mask for mask in CONFIGS if mask in config_set]
+
+
+def has_runner_manifest_fields(manifest):
+    env = manifest.get("environment")
+    return (
+        any(field in manifest for field in RUNNER_MANIFEST_FIELDS)
+        or (isinstance(env, dict) and "memory_limit_enforced" in env)
+    )
 
 
 def read_manifest(path):
@@ -72,7 +90,7 @@ def read_manifest(path):
     timeout = manifest.get("timeout_seconds")
     if type(timeout) not in (int, float) or not 0 < timeout <= float_info.max / 2:
         raise ValueError("timeout_seconds must be positive and finite, with a finite PAR2 penalty")
-    configs = canonical_configs(manifest.get("configs", list(CONFIGS)))
+    configs = canonical_configs(manifest.get("configs", list(CONFIGS)), phase=manifest["phase"])
     manifest["configs"] = configs
     seeds = manifest.get("seeds", list(SEEDS[manifest["phase"]]))
     if (not isinstance(seeds, list) or not seeds
@@ -92,6 +110,8 @@ def read_manifest(path):
                 or not all(isinstance(env.get(field), str) and env[field].strip() for field in ("cpu", "os"))
                 or type(env.get("memory_limit_bytes")) is not int or env["memory_limit_bytes"] < 1):
             raise ValueError("environment requires cpu, os and positive memory_limit_bytes")
+        if "memory_limit_enforced" in env and type(env["memory_limit_enforced"]) is not bool:
+            raise ValueError("environment memory_limit_enforced must be a boolean")
     if "solver_options" in manifest:
         options = manifest["solver_options"]
         if not isinstance(options, list) or any(not isinstance(option, str) for option in options):
@@ -106,6 +126,10 @@ def read_manifest(path):
         raise ValueError("solver_version must be 4.0.4")
     for field in ("solver_sha256", "mapping_sha256"):
         check_digest(manifest.get(field), field)
+    if "c_driver_sha256" in manifest:
+        check_digest(manifest["c_driver_sha256"], "c_driver_sha256")
+    elif has_runner_manifest_fields(manifest):
+        raise ValueError("runner manifest requires c_driver_sha256")
     hashes = manifest.get("cnf_sha256")
     if not isinstance(hashes, dict) or set(hashes) != set(configs):
         raise ValueError("cnf_sha256 must match the configured configurations")
@@ -234,8 +258,10 @@ def read_runs(path, manifest, shards=()):
         if not required.issubset(manifest):
             raise ValueError("combining shards requires workers, environment and solver_options")
         fields = required | {"phase", "configs", "seeds", "timeout_seconds", "solver_version", "solver_sha256",
-                             "mapping_sha256", "cnf_sha256", "schedule_seed", "git_revision"}
+                             "c_driver_sha256", "mapping_sha256", "cnf_sha256", "schedule_seed", "git_revision"}
         for shard_manifest, _ in shards:
+            if ("c_driver_sha256" in manifest) != ("c_driver_sha256" in shard_manifest):
+                raise ValueError("cannot mix legacy manifests without c_driver_sha256 and manifests with c_driver_sha256")
             mismatch = sorted(field for field in fields if manifest.get(field) != shard_manifest.get(field))
             if mismatch:
                 raise ValueError("shard manifest differs in " + ", ".join(mismatch))
@@ -309,7 +335,7 @@ def report(manifest, runs):
         print("| --- | ---: | ---: |")
         for name, success, par2 in factorial_effects(runs, seeds, timeout):
             print(f"| {name} | {success:.3f} | {par2:.3f} |")
-    else:
+    elif tuple(configs) == REDUCED_CONFIGS:
         print("\n| Exploratory sequential contrast | Success (percentage points) | PAR2 (s) |")
         print("| --- | ---: | ---: |")
         for name, success, par2 in sequential_contrasts(runs, seeds, timeout):
@@ -335,20 +361,19 @@ def report(manifest, runs):
                   f"{t1_ok}/{count} ({t1_ok / count:.1%}) | {c_ok}/{count} ({c_ok / count:.1%}) | {bits_summary} |")
 
     if any(any(getattr(run, field) is not None for field in STAT_FIELDS) for run in runs.values()):
-        print("\n| ABC | Runs with stats | Median conflicts | Median decisions | Median propagations | Max RSS (MiB) |")
-        print("| --- | ---: | ---: | ---: | ---: | ---: |")
+        print("\n| ABC | Median conflicts (n) | Median decisions (n) | Median propagations (n) | Max RSS (MiB, n) |")
+        print("| --- | ---: | ---: | ---: | ---: |")
         for mask in configs:
             group = [runs[mask, seed] for seed in seeds]
             conflicts = [run.conflicts for run in group if run.conflicts is not None]
             decisions = [run.decisions for run in group if run.decisions is not None]
             propagations = [run.propagations for run in group if run.propagations is not None]
             rss = [run.max_rss_bytes for run in group if run.max_rss_bytes is not None]
-            observed = max(len(conflicts), len(decisions), len(propagations), len(rss))
-            med_conf = format_median_count(conflicts)
-            med_dec = format_median_count(decisions)
-            med_prop = format_median_count(propagations)
-            peak_mib = f"{max(rss) / (1024 * 1024):.2f}" if rss else "—"
-            print(f"| {mask} | {observed} | {med_conf} | {med_dec} | {med_prop} | {peak_mib} |")
+            med_conf = f"{format_median_count(conflicts)} (n={len(conflicts)})"
+            med_dec = f"{format_median_count(decisions)} (n={len(decisions)})"
+            med_prop = f"{format_median_count(propagations)} (n={len(propagations)})"
+            peak_mib = f"{max(rss) / (1024 * 1024):.2f} (n={len(rss)})" if rss else "— (n=0)"
+            print(f"| {mask} | {med_conf} | {med_dec} | {med_prop} | {peak_mib} |")
 
     if any(run.status == "UNSAT" for run in runs.values()):
         print("\nWarning: UNSAT observed despite known literature collision witnesses; "

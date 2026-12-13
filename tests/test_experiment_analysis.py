@@ -155,6 +155,7 @@ class ExperimentAnalysisTests(unittest.TestCase):
             "solver_options": ["--time=60"],
             "git_revision": "4a3b135",
             "schedule_seed": 7,
+            "c_driver_sha256": "c" * 64,
         }
         rows = [{**row, "seed": seed, "workers": 4}
                 for row in self.rows if row["seed"] == 1 for seed in formal["seeds"]]
@@ -163,7 +164,7 @@ class ExperimentAnalysisTests(unittest.TestCase):
         parsed = read_manifest(self.manifest_path)
         self.assertEqual(len(read_runs(self.csv_path, parsed)), 16)
 
-        for field in ("workers", "environment", "solver_options", "git_revision", "schedule_seed"):
+        for field in ("workers", "environment", "solver_options", "git_revision", "schedule_seed", "c_driver_sha256"):
             with self.subTest(missing=field):
                 incomplete = formal.copy()
                 incomplete.pop(field)
@@ -234,8 +235,8 @@ class ExperimentAnalysisTests(unittest.TestCase):
                 self.read()
             self.rows[0] = original
 
-        with self.subTest("unsupported config subset in manifest"):
-            bad = {**self.manifest, "configs": ["000", "010", "110"]}
+        with self.subTest("unsupported formal config subset in manifest"):
+            bad = {**self.manifest, "phase": "formal", "configs": ["000", "010", "110"]}
             self.manifest_path.write_text(json.dumps(bad), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "full 8-config set or the reduced 4-config set"):
                 read_manifest(self.manifest_path)
@@ -323,7 +324,7 @@ class ExperimentAnalysisTests(unittest.TestCase):
         self.assertIn("| 000 | 1 | 1/1 (100.0%) | 0/1 (0.0%) | 0/1 (0.0%) | 40.0 / 64 |", text)
         self.assertIn("| 001 | 0 | — | — | — | — |", text)
         self.assertIn("| 111 | 2 | 2/2 (100.0%) | 2/2 (100.0%) | 2/2 (100.0%) | 64.0 / 64 |", text)
-        self.assertIn("| 111 | 5 | 100 | 200 | 3000 | 16.00 |", text)
+        self.assertIn("| 111 | 100 (n=5) | 200 (n=5) | 3000 (n=5) | 16.00 (n=5) |", text)
 
         sat_111 = next(i for i, r in enumerate(self.rows) if r["config"] == "111" and r["seed"] == 1)
         timeout_row = next(i for i, r in enumerate(self.rows) if r["status"] == "TIMEOUT")
@@ -344,3 +345,127 @@ class ExperimentAnalysisTests(unittest.TestCase):
                         self.read()
                 finally:
                     self.rows[index] = saved
+
+    def test_pilot_arbitrary_config_subsets_and_validation(self):
+        for subset in (["111"], ["111", "000", "101"]):
+            with self.subTest(subset=subset):
+                expected_order = [mask for mask in CONFIGS if mask in subset]
+                manifest = {
+                    **self.manifest,
+                    "configs": list(subset),
+                    "cnf_sha256": {mask: self.manifest["cnf_sha256"][mask] for mask in subset},
+                }
+                rows = [
+                    {
+                        **row,
+                        "working_equal": "yes" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "output_equal": "yes" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "table1_words": "162" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "table1_match": "yes" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "group_c_satisfied": "64" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "group_c_match": "yes" if row["seed"] == 1 and row["config"] == "111" else "",
+                        "conflicts": "50",
+                        "decisions": "100",
+                        "propagations": "500",
+                        "max_rss_bytes": str(4 * 1024 * 1024),
+                        **(
+                            {"status": "SAT", "solver_seconds": 12.5, "verified": "yes"}
+                            if row["seed"] == 1 and row["config"] == "111"
+                            else {}
+                        ),
+                    }
+                    for row in self.rows if row["config"] in subset
+                ]
+                self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                self.write_csv(self.csv_path, rows)
+                parsed = read_manifest(self.manifest_path)
+                self.assertEqual(parsed["configs"], expected_order)
+                runs = read_runs(self.csv_path, parsed)
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    report(parsed, runs)
+                text = output.getvalue()
+                self.assertIn(f"{len(subset)} configurations, 5 shared seeds", text)
+                self.assertIn("| 111 | 1 | 0 | 0 | 4 | 0 | 20.0% |", text)
+                self.assertIn("| 111 | 1 | 1/1 (100.0%) | 1/1 (100.0%) | 1/1 (100.0%) | 64.0 / 64 |", text)
+                self.assertIn("| 111 | 50 (n=5) | 100 (n=5) | 500 (n=5) | 4.00 (n=5) |", text)
+                self.assertNotIn("Paired factorial effect", text)
+                self.assertNotIn("Exploratory sequential contrast", text)
+
+        for bad_configs in ([], ["000", "000"], ["999"], [111]):
+            with self.subTest(bad_configs=bad_configs):
+                bad = {**self.manifest, "configs": bad_configs}
+                self.manifest_path.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "configs must"):
+                    read_manifest(self.manifest_path)
+
+    def test_c_driver_hash_validation_and_shard_consistency(self):
+        for bad_digest in (None, "", "A" * 64, "c" * 63, 123):
+            with self.subTest(bad_digest=bad_digest):
+                bad = {**self.manifest, "c_driver_sha256": bad_digest}
+                self.manifest_path.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "c_driver_sha256 must be a lowercase SHA-256 digest"):
+                    read_manifest(self.manifest_path)
+
+        runner_pilot = {
+            **self.manifest,
+            "configs": ["111"],
+            "cnf_sha256": {"111": self.manifest["cnf_sha256"]["111"]},
+            "shard_seeds": list(range(1, 6)),
+            "planned_jobs": [["111", s] for s in range(1, 6)],
+            "nvars": 23033,
+            "nclauses": {"111": 152972},
+            "cnf_generation_seconds": 0.1,
+        }
+        self.manifest_path.write_text(json.dumps(runner_pilot), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "runner manifest requires c_driver_sha256"):
+            read_manifest(self.manifest_path)
+
+        base_shard = {
+            **self.manifest,
+            "workers": 2,
+            "solver_options": [],
+            "git_revision": "abc1234",
+            "schedule_seed": 0,
+            "environment": {"cpu": "Test CPU", "os": "Test OS", "memory_limit_bytes": 1024},
+            "c_driver_sha256": "c" * 64,
+        }
+        for row in self.rows:
+            row["workers"] = 2
+        shard = self.csv_path.with_name("shard.csv")
+        self.write_csv(self.csv_path, [row for row in self.rows if row["seed"] <= 2])
+        self.write_csv(shard, [row for row in self.rows if row["seed"] > 2])
+        self.manifest_path.write_text(json.dumps(base_shard), encoding="utf-8")
+        m1 = read_manifest(self.manifest_path)
+
+        different_driver = {**base_shard, "c_driver_sha256": "d" * 64}
+        with self.assertRaisesRegex(ValueError, "differs in c_driver_sha256"):
+            read_runs(self.csv_path, m1, [(different_driver, shard)])
+
+        legacy_shard = {k: v for k, v in base_shard.items() if k != "c_driver_sha256"}
+        with self.assertRaisesRegex(ValueError, "cannot mix legacy manifests without c_driver_sha256"):
+            read_runs(self.csv_path, m1, [(legacy_shard, shard)])
+        with self.assertRaisesRegex(ValueError, "cannot mix legacy manifests without c_driver_sha256"):
+            read_runs(self.csv_path, legacy_shard, [(m1, shard)])
+
+    def test_solver_stats_per_field_valid_counts_and_missingness(self):
+        for row in self.rows:
+            row.update(conflicts="", decisions="", propagations="", max_rss_bytes="")
+            if row["config"] == "000":
+                if row["seed"] in (1, 2, 3):
+                    row["conflicts"] = str(10 * row["seed"])
+                if row["seed"] in (1, 2):
+                    row["propagations"] = str(100 * row["seed"])
+                if row["seed"] in (1, 2, 3, 4):
+                    row["max_rss_bytes"] = str(row["seed"] * 1024 * 1024)
+            elif row["config"] == "111" and row["seed"] == 1:
+                row["decisions"] = "42"
+
+        runs = self.read()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            report(self.manifest, runs)
+        text = output.getvalue()
+        self.assertIn("| ABC | Median conflicts (n) | Median decisions (n) | Median propagations (n) | Max RSS (MiB, n) |", text)
+        self.assertIn("| 000 | 20 (n=3) | — (n=0) | 150 (n=2) | 4.00 (n=4) |", text)
+        self.assertIn("| 111 | — (n=0) | 42 (n=1) | — (n=0) | — (n=0) |", text)

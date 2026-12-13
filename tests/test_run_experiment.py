@@ -5,6 +5,9 @@ import io
 import json
 import os
 from pathlib import Path
+import platform
+import resource
+import shutil
 import signal
 import stat
 import subprocess
@@ -14,10 +17,12 @@ import unittest
 from unittest.mock import Mock, patch
 
 from scripts.run_experiment import (
+    BASE_CLAUSES,
     decode_witness,
     main as run_experiment_main,
     parse_kissat_stats,
     prepare_cnf_batch,
+    resolve_memory_limit,
     verify_cnf_batch,
     verify_collision_pair,
     wait_for_solver,
@@ -79,6 +84,39 @@ class RunExperimentTests(unittest.TestCase):
             target.write_bytes(original.replace(b"c abc 111\n", b"c abc 110\n", 1))
             with self.assertRaisesRegex(ValueError, "header or clause count mismatch"):
                 verify_cnf_batch(copy_dir, ["000", "111"])
+
+        with TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "batch"
+            copy_dir = out_dir / "cnf"
+            prepare_cnf_batch(copy_dir, ["000", "111"])
+            target = copy_dir / "abc-111.cnf"
+            lines = target.read_bytes().splitlines(keepends=True)
+            extra_index = 3 + BASE_CLAUSES
+            tokens = lines[extra_index].decode("ascii").split()
+            tokens[0] = str(-int(tokens[0]))
+            lines[extra_index] = (" ".join(tokens) + "\n").encode("ascii")
+            tampered = b"".join(lines)
+            self.assertEqual(len(lines) - 3, self.nclauses["111"])
+            target.write_bytes(tampered)
+
+            with self.assertRaisesRegex(ValueError, "additional constraint clauses do not match"):
+                verify_cnf_batch(copy_dir, ["000", "111"])
+
+            fake_kissat = Path(tmp) / "fake-kissat"
+            fake_kissat.write_text("#!/bin/sh\necho 4.0.4\n", encoding="utf-8")
+            fake_kissat.chmod(fake_kissat.stat().st_mode | stat.S_IEXEC)
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as rejected:
+                run_experiment_main([
+                    str(out_dir),
+                    "--phase", "pilot",
+                    "--configs", "111",
+                    "--seeds", "1",
+                    "--kissat", str(fake_kissat),
+                    "--trace-driver", DRIVER,
+                ])
+            self.assertNotEqual(rejected.exception.code, 0)
+            self.assertFalse((out_dir / "manifest.json").exists())
+            self.assertEqual(target.read_bytes(), tampered)
 
     def test_decode_witness_roundtrips_and_rejects_malformed_models(self):
         log = witness_from_pair(self.mapping, *self.table3)
@@ -252,7 +290,189 @@ class RunExperimentTests(unittest.TestCase):
             self.assertIn("| 111 | 1 | 0 | 1 | 0 | 0 | 50.0% |", text)
             self.assertIn("| 111 | 1 | 1/1 (100.0%) | 1/1 (100.0%) | 1/1 (100.0%) | 64.0 / 64 |", text)
             self.assertIn("| 000 | 0 | — | — | — | — |", text)
-            self.assertIn("| 111 | 2 | 8.5 | 22 | 330 | 4.00 |", text)
+            self.assertIn("| 111 | 8.5 (n=2) | 22 (n=2) | 330 (n=2) | 4.00 (n=2) |", text)
+
+    def test_pilot_subsets_end_to_end_and_formal_restriction(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_kissat = base / "fake-kissat"
+            witness_file = base / "witness.txt"
+            witness_file.write_text(
+                witness_from_pair(self.mapping, *self.table3)
+                + "c conflicts:                               12\n"
+                + "c decisions:                               34\n"
+                + "c propagations:                           560\n"
+                + "c maximum-resident-set-size:          4194304 bytes          4 MB\n",
+                encoding="utf-8",
+            )
+            fake_kissat.write_text(
+                "#!/usr/bin/env python3\n"
+                "import pathlib, sys\n"
+                "if '--version' in sys.argv:\n"
+                "    print('4.0.4')\n"
+                "    raise SystemExit(0)\n"
+                "if sys.argv[-1].endswith('abc-111.cnf'):\n"
+                f"    sys.stdout.write(pathlib.Path({str(witness_file)!r}).read_text(encoding='utf-8'))\n"
+                "    raise SystemExit(10)\n"
+                "print('s UNKNOWN')\n"
+                "print('c conflicts:                                5')\n"
+                "raise SystemExit(0)\n",
+                encoding="utf-8",
+            )
+            fake_kissat.chmod(fake_kissat.stat().st_mode | stat.S_IEXEC)
+
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as bad_formal:
+                run_experiment_main([
+                    str(base / "bad-formal"),
+                    "--phase", "formal",
+                    "--configs", "000", "111",
+                    "--seeds", "101",
+                    "--kissat", str(fake_kissat),
+                    "--trace-driver", DRIVER,
+                ])
+            self.assertNotEqual(bad_formal.exception.code, 0)
+
+            for name, configs in (("single-pilot", ["111"]), ("multi-pilot", ["111", "000"])):
+                with self.subTest(name=name):
+                    out = base / name
+                    with redirect_stdout(io.StringIO()):
+                        rc = run_experiment_main([
+                            str(out),
+                            "--phase", "pilot",
+                            "--configs", *configs,
+                            "--seeds", "1", "2",
+                            "--timeout", "5",
+                            "--kissat", str(fake_kissat),
+                            "--trace-driver", DRIVER,
+                        ])
+                    self.assertEqual(rc, 0)
+                    manifest = read_manifest(out / "manifest.json")
+                    runs = read_runs(out / "runs.csv", manifest)
+                    rendered = io.StringIO()
+                    with redirect_stdout(rendered):
+                        report(manifest, runs)
+                    text = rendered.getvalue()
+                    self.assertIn(f"{len(configs)} configurations, 2 shared seeds", text)
+                    self.assertIn("| 111 | 2 | 0 | 0 | 0 | 0 | 100.0% |", text)
+                    self.assertIn("| 111 | 12 (n=2) | 34 (n=2) | 560 (n=2) | 4.00 (n=2) |", text)
+                    self.assertNotIn("Paired factorial effect", text)
+                    self.assertNotIn("Exploratory sequential contrast", text)
+
+    def test_memory_limit_enforced_before_solver_exec_without_preexec_fn(self):
+        runner_source = Path("scripts/run_experiment.py").read_text(encoding="utf-8")
+        self.assertNotIn("preexec_fn", runner_source)
+
+        with patch("scripts.run_experiment.resource.getrlimit", return_value=(1000, 1000)):
+            mem_bytes, enforced, prefix = resolve_memory_limit(None)
+            self.assertEqual((mem_bytes, enforced, prefix), (1000, True, []))
+
+        with patch("scripts.run_experiment.platform.system", return_value="Darwin"):
+            with self.assertRaisesRegex(ValueError, "Linux RLIMIT_AS"):
+                resolve_memory_limit(64 * 1024 * 1024)
+
+        with patch("scripts.run_experiment.platform.system", return_value="Linux"), \
+                patch("scripts.run_experiment.shutil.which", return_value=None):
+            with self.assertRaisesRegex(ValueError, "prlimit executable"):
+                resolve_memory_limit(64 * 1024 * 1024)
+
+        with patch("scripts.run_experiment.platform.system", return_value="Linux"), \
+                patch("scripts.run_experiment.shutil.which", return_value="/usr/bin/prlimit"), \
+                patch("scripts.run_experiment.resource.getrlimit", return_value=(1024, 1024)):
+            with self.assertRaisesRegex(ValueError, "exceeds system hard"):
+                resolve_memory_limit(2048)
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            limit = 128 * 1024 * 1024
+            fake_prlimit = base / "prlimit"
+            fake_prlimit.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, sys\n"
+                "assert len(sys.argv) >= 4 and sys.argv[2] == '--', sys.argv\n"
+                "assert sys.argv[1].startswith('--as='), sys.argv\n"
+                "os.environ['TEST_PRLIMIT_AS'] = sys.argv[1].split('=', 1)[1]\n"
+                "os.execv(sys.argv[3], sys.argv[3:])\n",
+                encoding="utf-8",
+            )
+            fake_prlimit.chmod(fake_prlimit.stat().st_mode | stat.S_IEXEC)
+
+            fake_kissat = base / "fake-kissat"
+            fake_kissat.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, sys\n"
+                f"assert os.environ.get('TEST_PRLIMIT_AS') == {str(limit)!r}, os.environ.get('TEST_PRLIMIT_AS')\n"
+                "if '--version' in sys.argv:\n"
+                "    print('4.0.4')\n"
+                "    raise SystemExit(0)\n"
+                "print('s UNKNOWN')\n"
+                "raise SystemExit(0)\n",
+                encoding="utf-8",
+            )
+            fake_kissat.chmod(fake_kissat.stat().st_mode | stat.S_IEXEC)
+
+            real_which = shutil.which
+
+            def fake_which(name):
+                return str(fake_prlimit) if name == "prlimit" else real_which(name)
+
+            out = base / "limited"
+            with patch("scripts.run_experiment.platform.system", return_value="Linux"), \
+                    patch("scripts.run_experiment.shutil.which", side_effect=fake_which), \
+                    patch("scripts.run_experiment.resource.getrlimit",
+                          return_value=(resource.RLIM_INFINITY, resource.RLIM_INFINITY)):
+                with redirect_stdout(io.StringIO()):
+                    rc = run_experiment_main([
+                        str(out),
+                        "--phase", "pilot",
+                        "--configs", "000",
+                        "--seeds", "1",
+                        "--memory-limit-bytes", str(limit),
+                        "--kissat", str(fake_kissat),
+                        "--trace-driver", DRIVER,
+                    ])
+            self.assertEqual(rc, 0)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["environment"]["memory_limit_bytes"], limit)
+            self.assertTrue(manifest["environment"]["memory_limit_enforced"])
+
+    @unittest.skipUnless(
+        platform.system() == "Linux" and shutil.which("prlimit"),
+        "requires Linux util-linux prlimit",
+    )
+    def test_real_linux_prlimit_enforces_rlimit_before_solver_starts(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            limit = 256 * 1024 * 1024
+            fake_kissat = base / "fake-kissat"
+            fake_kissat.write_text(
+                "#!/usr/bin/env python3\n"
+                "import resource, sys\n"
+                "soft, hard = resource.getrlimit(resource.RLIMIT_AS)\n"
+                f"assert soft == {limit} and hard == {limit}, (soft, hard)\n"
+                "if '--version' in sys.argv:\n"
+                "    print('4.0.4')\n"
+                "    raise SystemExit(0)\n"
+                "print('s UNKNOWN')\n"
+                "raise SystemExit(0)\n",
+                encoding="utf-8",
+            )
+            fake_kissat.chmod(fake_kissat.stat().st_mode | stat.S_IEXEC)
+
+            out = base / "linux-limited"
+            with redirect_stdout(io.StringIO()):
+                rc = run_experiment_main([
+                    str(out),
+                    "--phase", "pilot",
+                    "--configs", "000",
+                    "--seeds", "1",
+                    "--memory-limit-bytes", str(limit),
+                    "--kissat", str(fake_kissat),
+                    "--trace-driver", DRIVER,
+                ])
+            self.assertEqual(rc, 0)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["environment"]["memory_limit_bytes"], limit)
+            self.assertTrue(manifest["environment"]["memory_limit_enforced"])
 
     @unittest.skipUnless(KISSAT, "run make test-cnf-kissat to exercise real Kissat search")
     def test_real_kissat_unfixed_input_collision_on_111(self):
@@ -279,6 +499,19 @@ class RunExperimentTests(unittest.TestCase):
             self.assertNotEqual(result["m1_hex"], result["m2_hex"])
             self.assertGreater(result["propagations"], 0)
             self.assertGreater(result["max_rss_bytes"], 0)
+
+            manifest = read_manifest(out / "manifest.json")
+            runs = read_runs(out / "runs.csv", manifest)
+            rendered = io.StringIO()
+            with redirect_stdout(rendered):
+                report(manifest, runs)
+            text = rendered.getvalue()
+            self.assertIn("1 configurations, 1 shared seeds", text)
+            self.assertIn("| 111 | 1 | 0 | 0 | 0 | 0 | 100.0% |", text)
+            self.assertIn("| 111 | 1 | 1/1 (100.0%) | 1/1 (100.0%) | 1/1 (100.0%) | 64.0 / 64 |", text)
+            self.assertIn("(n=1)", text)
+            self.assertNotIn("Paired factorial effect", text)
+            self.assertNotIn("Exploratory sequential contrast", text)
 
 
 if __name__ == "__main__":

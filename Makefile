@@ -29,7 +29,8 @@ LIB          = $(BUILD_DIR)/libsha256.a
 LIB_OBJS     = $(BUILD_DIR)/sha256.o
 
 EXAMPLE      = $(BUILD_DIR)/sha256-example
-C_TEST_NAMES = test_sha256 test_literature_collisions test_auxiliary_conditions
+C_TEST_NAMES = test_sha256 test_literature_collisions test_auxiliary_conditions \
+               test_alamgir2024
 C_TESTS      = $(addprefix $(BUILD_DIR)/,$(C_TEST_NAMES))
 RUN_C_TESTS  = $(addprefix run-,$(C_TEST_NAMES))
 HASH_DRIVER  = $(BUILD_DIR)/hash_driver

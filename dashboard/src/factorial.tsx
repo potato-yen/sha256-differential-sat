@@ -131,7 +131,11 @@ export function Pair({ s }: { s: Summary }) {
                   option={{
                     xAxis: {
                       ...cat(data.seeds),
-                      axisLabel: { interval: "auto" },
+                      axisLabel: {
+                        interval: "auto",
+                        showMinLabel: true,
+                        showMaxLabel: true,
+                      },
                     },
                     yAxis: axis(i ? "s" : "pp"),
                     series: [

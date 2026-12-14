@@ -417,7 +417,10 @@ function Runtime({
             legend: { show: false },
             xAxis: {
               ...cat(s.seeds),
-              axisLabel: { interval: s.seeds.length > 10 ? 4 : 0 },
+              axisLabel: {
+                interval: s.seeds.length > 10 ? 4 : 0,
+                showMaxLabel: true,
+              },
             },
             yAxis: cat(list),
             tooltip: {

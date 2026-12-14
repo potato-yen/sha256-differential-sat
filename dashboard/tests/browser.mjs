@@ -37,6 +37,16 @@ try {
     for (const theme of ["dark", "light"]) {
       for (const id of pages) {
         await visit(id);
+        if (id === "performance" || id === "factorial") {
+          const axes = p.locator(
+            '[role="img"][aria-label$="· seed"], .runtime [role="img"]',
+          );
+          await axes.last().getByText("200", { exact: true }).waitFor();
+          assert.equal(await axes.count(), id === "performance" ? 3 : 2);
+          for (const chart of await axes.all()) {
+            await chart.getByText("200", { exact: true }).first().waitFor();
+          }
+        }
         if ((await p.locator("html").getAttribute("data-theme")) !== theme)
           await p.locator("header button[aria-label]").last().click();
         if (

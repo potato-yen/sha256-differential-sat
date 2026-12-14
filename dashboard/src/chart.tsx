@@ -104,6 +104,7 @@ export function Chart({
         ...option,
         tooltip: {
           confine: true,
+          transitionDuration: 0,
           backgroundColor: css("canvas"),
           borderColor: css("border"),
           textStyle: { color: css("text"), fontSize: 12 },
@@ -180,7 +181,7 @@ export function Chart({
         </select>
       </div>
       <p>{note}</p>
-      <div className="scroll">
+      <div className={min ? "scroll" : "chart-frame"}>
         <div
           role="img"
           aria-label={title + " · " + note}

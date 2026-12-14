@@ -458,3 +458,18 @@ th button {
 aside {
   overflow: auto;
 }
+.chart-frame {
+  overflow: clip;
+}
+.differences > :only-child {
+  grid-column: 1/-1;
+}
+.differences:empty {
+  display: none;
+}
+.simple-effect {
+  cursor: pointer;
+}
+.simple-effect:has([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}

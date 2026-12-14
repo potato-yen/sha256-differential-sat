@@ -46,114 +46,149 @@ function interval(e: Effect, sign = 1) {
     "]"
   );
 }
-export function Pair({ s }: { s: Summary }) {
+export function Pair() {
   const { phase, mask, go, t } = useApp(),
-    names = [t("Δ Success (pp)", "Δ 成功率 (pp)"), "Δ PAR2 (s)"],
     [other, set] = useState(mask === "010" ? "000" : "010");
   const b = other === mask ? masks.find((x) => x !== mask)! : other;
   return (
     <Load<Analysis> paths={[phase + "/comparisons"]}>
-      {(data) => {
-        const sign = mask < b ? 1 : -1,
-          p = data.pairs[[mask, b].sort().join("-")];
-        return (
-          <>
-            <Panel
-              title={t("Paired seed comparison", "種子配對比較")}
-              note={
-                t(
-                  "Post-hoc exploratory paired bootstrap 95% CI. Seed variation on one instance per configuration only.",
-                  "事後探索性配對 bootstrap 95% 信賴區間，僅反映各配置單一實例的種子變異。",
-                ) +
-                " B = " +
-                data.bootstrap.resamples +
-                " · seed " +
-                data.bootstrap.seed
-              }
+      {(data) => (
+        <PairDetails
+          data={data}
+          from={mask}
+          b={b}
+          title={t("Paired seed comparison", "種子配對比較")}
+        >
+          <div className="tools">
+            <select
+              aria-label="From"
+              value={mask}
+              onChange={(e) => go({ mask: e.target.value })}
             >
-              <div className="tools">
-                <select
-                  aria-label="From"
-                  value={mask}
-                  onChange={(e) => go({ mask: e.target.value })}
-                >
-                  {masks.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-                →
-                <select
-                  aria-label="To"
-                  value={b}
-                  onChange={(e) => set(e.target.value)}
-                >
-                  {masks
-                    .filter((m) => m !== mask)
-                    .map((m) => (
-                      <option key={m}>{m}</option>
-                    ))}
-                </select>{" "}
-                {b} − {mask}
-              </div>
-              <Table
-                head={[
-                  "Δ",
-                  t("Mean [95% CI]", "平均 [95% 信賴區間]"),
-                  t("Improved", "改善"),
-                  t("Worsened", "惡化"),
-                  t("Tied", "持平"),
-                ]}
-              >
-                {metrics.map((k, i) => (
-                  <tr key={k}>
-                    <td>{names[i]}</td>
-                    <td>{interval(p[k], sign)}</td>
-                    {(sign === 1
-                      ? ["improved", "worsened", "tied"]
-                      : ["worsened", "improved", "tied"]
-                    ).map((x) => (
-                      <td key={x}>
-                        {p[k].counts[x]} ({pct(p[k].rates[x])})
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </Table>
-            </Panel>
-            <div className="grid">
-              {metrics.map((k, i) => (
-                <Chart
-                  key={k}
-                  title={names[i]}
-                  note={
-                    b + " − " + mask + " · n = " + s.seeds.length + " · seed"
-                  }
-                  option={{
-                    xAxis: {
-                      ...cat(data.seeds),
-                      axisLabel: {
-                        interval: "auto",
-                        showMinLabel: true,
-                        showMaxLabel: true,
-                      },
-                    },
-                    yAxis: axis(i ? "s" : "pp"),
-                    series: [
-                      {
-                        type: "bar",
-                        data: p[k].differences.map((v) =>
-                          dot(v * sign, css("accent")),
-                        ),
-                      },
-                    ],
-                  }}
-                />
+              {masks.map((m) => (
+                <option key={m}>{m}</option>
               ))}
-            </div>
-          </>
-        );
-      }}
+            </select>
+            →
+            <select
+              aria-label="To"
+              value={b}
+              onChange={(e) => set(e.target.value)}
+            >
+              {masks
+                .filter((m) => m !== mask)
+                .map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+            </select>{" "}
+            {b} − {mask}
+          </div>
+        </PairDetails>
+      )}
     </Load>
+  );
+}
+function PairDetails({
+  data,
+  from,
+  b,
+  title,
+  children,
+}: {
+  data: Analysis;
+  from: string;
+  b: string;
+  title: string;
+  children?: React.ReactNode;
+}) {
+  const { t } = useApp(),
+    names = [t("Δ Success (pp)", "Δ 成功率 (pp)"), "Δ PAR2 (s)"];
+  const sign = from < b ? 1 : -1,
+    p = data.pairs[[from, b].sort().join("-")];
+  return (
+    <>
+      <Panel
+        title={title}
+        note={
+          t(
+            "Post-hoc exploratory paired bootstrap 95% CI. Seed variation on one instance per configuration only.",
+            "事後探索性配對 bootstrap 95% 信賴區間，僅反映各配置單一實例的種子變異。",
+          ) +
+          " B = " +
+          data.bootstrap.resamples +
+          " · seed " +
+          data.bootstrap.seed
+        }
+      >
+        {children}
+        <Table
+          head={[
+            "Δ",
+            t("Mean [95% CI]", "平均 [95% 信賴區間]"),
+            t("Improved", "改善"),
+            t("Worsened", "惡化"),
+            t("Tied", "持平"),
+          ]}
+        >
+          {metrics.map((k, i) => (
+            <tr key={k}>
+              <td>{names[i]}</td>
+              <td>{interval(p[k], sign)}</td>
+              {(sign === 1
+                ? ["improved", "worsened", "tied"]
+                : ["worsened", "improved", "tied"]
+              ).map((x) => (
+                <td key={x}>
+                  {p[k].counts[x]} ({pct(p[k].rates[x])})
+                </td>
+              ))}
+            </tr>
+          ))}
+        </Table>
+        {metrics.map(
+          (k, i) =>
+            p[k].counts.tied === data.seeds.length && (
+              <p key={k}>
+                {names[i]} · {data.seeds.length}/{data.seeds.length}{" "}
+                {t("seeds unchanged", "個種子皆持平")}
+              </p>
+            ),
+        )}
+      </Panel>
+      <div className="grid differences">
+        {metrics.map(
+          (k, i) =>
+            p[k].counts.tied !== data.seeds.length && (
+              <Chart
+                key={k}
+                title={names[i]}
+                note={
+                  b + " − " + from + " · n = " + data.seeds.length + " · seed"
+                }
+                option={{
+                  xAxis: {
+                    ...cat(data.seeds),
+                    axisLabel: {
+                      interval: "auto",
+                      showMinLabel: true,
+                      showMaxLabel: true,
+                    },
+                  },
+                  yAxis: axis(i ? "s" : "pp"),
+                  series: [
+                    {
+                      type: "bar",
+                      data: p[k].differences.map((v) =>
+                        dot(v * sign, css("accent")),
+                      ),
+                    },
+                  ],
+                }}
+              />
+            ),
+        )}
+      </div>
+    </>
   );
 }
 const flip = (m: string, i: number) =>
@@ -163,6 +198,13 @@ export function Factorial({ s }: { s: Summary }) {
     names = [t("Δ Success (pp)", "Δ 成功率 (pp)"), "Δ PAR2 (s)"],
     x = s.configs[mask];
   const [factor, set] = useState(0);
+  const label = "ABC"[factor];
+  const from = mask[factor] === "0" ? mask : flip(mask, factor);
+  const fixed = (m: string) =>
+    [..."ABC"]
+      .flatMap((f, i) => (i === factor ? [] : [f + "=" + m[i]]))
+      .join(", ");
+
   return (
     <>
       <Panel
@@ -241,6 +283,24 @@ export function Factorial({ s }: { s: Summary }) {
               ))}
             </div>
             <Panel
+              title={t("Factorial effects · 95% CI", "因子效應 · 95% 信賴區間")}
+              note={t(
+                "Post-hoc exploratory paired bootstrap. Differences of differences averaged over remaining factors.",
+                "事後探索性配對 bootstrap。差中之差對其餘因子取平均。",
+              )}
+            >
+              <Table head={["ABC", ...names]}>
+                {Object.entries(d.factorial).map(([key, v]) => (
+                  <tr key={key}>
+                    <td>{key}</td>
+                    {metrics.map((k) => (
+                      <td key={k}>{interval(v[k])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+            <Panel
               title={t("Interaction profiles", "交互作用剖面")}
               note={t(
                 "Each line holds the other two factors fixed. Select the horizontal factor.",
@@ -292,55 +352,64 @@ export function Factorial({ s }: { s: Summary }) {
               ))}
             </div>
             <Panel
-              title={t("Factorial and simple effects", "因子與簡單效應")}
+              title={
+                t("Simple effects of ", "加入因子 ") +
+                label +
+                t("", " 的簡單效應")
+              }
               note={t(
-                "Post-hoc exploratory paired bootstrap 95% CI. Differences of differences averaged over remaining factors. Pair rows show addition of one constraint.",
-                "事後探索性配對 bootstrap 95% 信賴區間。差中之差對其餘因子取平均。配對列表示加入一項約束。",
+                "Select a row to see paired changes with the other two factors fixed. Use the interaction profile controls above to change the factor.",
+                "選取一列查看固定另兩個因子時的逐種子差異。可用上方交互作用剖面的按鈕切換因子。",
               )}
             >
-              <Table
-                head={[
-                  "ABC",
-                  ...names,
-                  t(
-                    "Improved / worse / tied · success",
-                    "成功改善／惡化／持平",
-                  ),
-                  "PAR2",
-                ]}
-              >
-                {[
-                  ...Object.entries(d.factorial),
-                  ...Object.entries(d.pairs).filter(([, v]) => v.simple_factor),
-                ].map(([key, v]) => (
-                  <tr key={key}>
-                    <td>{key.replace("-", " → ")}</td>
-                    {metrics.map((k) => (
-                      <td key={k}>{interval(v[k])}</td>
-                    ))}
-                    {metrics.map((k) => (
-                      <td key={k}>
-                        {v.simple_factor
-                          ? Object.keys(v[k].counts)
-                              .map(
-                                (a) =>
-                                  v[k].counts[a] +
-                                  " (" +
-                                  pct(v[k].rates[a]) +
-                                  ")",
-                              )
-                              .join(" / ")
-                          : "—"}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+              <Table head={[t("Fixed", "固定條件"), "ABC", ...names]}>
+                {Object.entries(d.pairs)
+                  .filter(([, v]) => v.simple_factor === label)
+                  .map(([key, v]) => {
+                    const [a, b] = key.split("-");
+                    const select = () =>
+                      go({ mask: mask[factor] === "0" ? a : b });
+                    return (
+                      <tr className="simple-effect" key={key} onClick={select}>
+                        <td>
+                          <button
+                            aria-pressed={a === from}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              select();
+                            }}
+                          >
+                            {fixed(a)}
+                          </button>
+                        </td>
+                        <td>
+                          <Tag m={a} /> → <Tag m={b} />
+                        </td>
+                        {metrics.map((k) => (
+                          <td key={k}>{fmt(v[k].mean)}</td>
+                        ))}
+                      </tr>
+                    );
+                  })}
               </Table>
             </Panel>
+            <PairDetails
+              data={d}
+              from={from}
+              b={flip(from, factor)}
+              title={
+                label +
+                " · " +
+                fixed(from) +
+                " · " +
+                from +
+                " → " +
+                flip(from, factor)
+              }
+            />
           </>
         )}
       </Load>
-      <Pair s={s} />
     </>
   );
 }

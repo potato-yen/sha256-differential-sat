@@ -365,7 +365,7 @@ export function Performance({ s }: Props) {
               />
             )}
           </Runs>
-          <Pair s={s} />
+          <Pair />
         </>
       )}
     </>

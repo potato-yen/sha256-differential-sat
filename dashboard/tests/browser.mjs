@@ -41,10 +41,18 @@ try {
           const axes = p.locator(
             '[role="img"][aria-label$="· seed"], .runtime [role="img"]',
           );
-          await axes.last().getByText("200", { exact: true }).waitFor();
+          await axes
+            .last()
+            .locator('text[text-anchor="middle"]')
+            .filter({ hasText: /^200$/ })
+            .waitFor();
           assert.equal(await axes.count(), id === "performance" ? 3 : 2);
           for (const chart of await axes.all()) {
-            await chart.getByText("200", { exact: true }).first().waitFor();
+            await chart
+              .locator('text[text-anchor="middle"]')
+              .filter({ hasText: /^200$/ })
+              .first()
+              .waitFor();
           }
         }
         if ((await p.locator("html").getAttribute("data-theme")) !== theme)
@@ -102,9 +110,28 @@ try {
   await p.locator("input[type=range]").press("Home");
   await p.getByText("0.1 s", { exact: true }).waitFor();
   await button("000").click();
+  await p.getByLabel("From", { exact: true }).selectOption("100");
+  await p.getByLabel("To", { exact: true }).selectOption("110");
+  await p.getByText(/100\/100 seeds unchanged/).waitFor();
+  assert.equal(await p.locator(".differences [role=img]").count(), 1);
   await visit("factorial");
   await button("A −").click();
   await p.waitForURL(/config=100/);
+  assert.equal(await p.locator('select[aria-label="From"]').count(), 0);
+  for (const factor of ["A", "C", "B"]) {
+    await button(factor).click();
+    assert.equal(await p.locator(".simple-effect").count(), 4);
+  }
+  await button("A=0, C=0").click();
+  await p.getByText("B · A=0, C=0 · 000 → 010").waitFor();
+  assert.equal(await p.locator(".differences [role=img]").count(), 2);
+  await button("A=1, C=0").click();
+  await p.getByText("B · A=1, C=0 · 100 → 110").waitFor();
+  await p.getByText(/100\/100 seeds unchanged/).waitFor();
+  assert.equal(await p.locator(".differences [role=img]").count(), 1);
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: "screenshots/simple-effect.png" });
   await visit("differential");
   await button("Reference path").click();
   await button("Hamming weight").click();
@@ -143,6 +170,21 @@ try {
   await p.mouse.move(xy.x + xy.width / 2, xy.y + xy.height / 2);
   await p.waitForTimeout(250);
   await p.screenshot({ path: "screenshots/tooltip.png" });
+  assert(
+    await p
+      .locator(".chart-frame")
+      .first()
+      .evaluate((el) => {
+        const tip = el.querySelector("[role=img] > div:last-child");
+        const bounds = el.getBoundingClientRect(),
+          box = tip.getBoundingClientRect();
+        return (
+          getComputedStyle(el).overflowX === "clip" &&
+          box.left >= bounds.left - 1 &&
+          box.right <= bounds.right + 1
+        );
+      }),
+  );
   await p.mouse.click(xy.x + xy.width / 2, xy.y + xy.height / 2);
   await p.locator("dialog").waitFor();
   await p.keyboard.press("Escape");

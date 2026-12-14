@@ -8,7 +8,7 @@ Pilot and formal experiments (Phase 5).
 
 The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification and unfixed-input Kissat 4.0.4 pipeline integration are complete. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands.
 
-The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Both the fixed-input check tool and the unfixed-input experiment runner support parallel runs, reproducible per-seed scheduling, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, paired factorial effects (or reduced 4-configuration sequential contrasts), Table 1 and Group C conformity rates, and solver statistics summaries. Full pilot and formal measurement batches remain pending.
+The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Both the fixed-input check tool and the unfixed-input experiment runner support parallel runs, reproducible per-seed scheduling, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, paired factorial effects (or reduced 4-configuration sequential contrasts), Table 1 and Group C conformity rates, and solver statistics summaries. Both measurement batches are complete. The [pilot](experiments/pilot/collisions.jsonl) and [formal](experiments/formal/collisions.jsonl) archives contain 29 and 692 independently reverified on-time collisions, respectively.
 
 ## Progress
 
@@ -52,9 +52,9 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 
 ### Phase 5 — Experiments and Analysis
 
-- [ ] Conduct preliminary feasibility experiments
-- [ ] Finalize experimental parameters
-- [ ] Evaluate all eight constraint configurations
+- [x] Conduct preliminary feasibility experiments
+- [x] Finalize experimental parameters
+- [x] Evaluate all eight constraint configurations
 - [ ] Collect and analyze experimental results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
@@ -71,7 +71,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 
 ## Open Decisions
 
-- Experimental host, concurrency (`workers`), and memory limit for formal runs. The formal timeout and seed count follow the recorded pilot outcome under the experiment design.
+- The [formal manifest](experiments/formal/manifest.json) records the finalized host, resource limits, timeout and seeds.
 
 ## Blockers
 

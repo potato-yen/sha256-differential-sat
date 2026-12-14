@@ -91,3 +91,16 @@ python3 scripts/summarize_experiment.py manifest.json runs.csv
 - 合併時可加上 `--shard other-manifest.json other-runs.csv`，可重複指定。各 manifest 須記錄相同的 `configs`、`seeds`、`timeout_seconds`、`workers`、`solver_options`、`environment`、`git_revision`、`schedule_seed` 與執行檔（包含 `c_driver_sha256`）／CNF／mapping 雜湊；不同硬體環境、並行度、組別設計、C 驗證器雜湊或 solver 設定的資料不可合併，也不得將缺少 `c_driver_sha256` 的 legacy manifest 與新版資料混合。合併後每個 `(config, seed)` 只應出現一次，且須涵蓋 manifest 指定的所有 `(config, seed)` 組合。
 - CSV 必填 `config,seed,status,solver_seconds,verified,cnf_sha256,mapping_sha256`。`config` 保留三位數與前導零。正式實驗或 manifest 宣告 `workers` 時，CSV 每列皆須包含 `workers` 且與 manifest 一致。`SAT` 僅接受已獨立驗證且 `verified=yes` 的紀錄，其他狀態的 `verified` 留空。程序錯誤與驗證失敗須在來源紀錄中標明，修正前不列入正式摘要。
 - 摘要產生前核對資料完整性、時限、啟用約束與 CNF／mapping 來源。標為 `fixed_input` 的驗收資料會被拒絕。輸出包含各組狀態計數、成功率、PAR2、成功樣本的最小／中位／最大時間；八組完整設計附帶以 seed 配對的主效應與交互作用，四組縮減設計僅輸出探索性循序對比（`000 → 010`、`010 → 110`、`110 → 111`），其他 `pilot` 配置子集則只輸出各組描述統計、符合率與搜尋統計，不計算因子效應或循序對比。當 CSV 含獨立驗證與 Kissat 統計欄位時，一併輸出 Table 1／Group C 符合率與搜尋統計摘要（分別顯示 `conflicts`、`decisions`、`propagations` 與 `max_rss_bytes` 各自的有效樣本數 `n`，缺失值維持 `—` 不補零）。`make test-experiment-analysis` 用合成資料與假 solver 檢查批次編排、分片續跑與報表錯誤處理。
+
+## 從原始批次匯出碰撞
+
+從專案根目錄指定含有 `manifest.json` 和 `runs.csv` 的批次目錄。預設寫入 `docs/experiments/<phase>/collisions.jsonl`，可用 `--output-dir DIR` 改指定輸出目錄。
+
+```sh
+make build/cnf_trace_driver
+python3 -m scripts.export_collisions build/pilot-18/pilot-18
+python3 -m scripts.export_collisions build/formal-18
+python3 -m unittest discover -s tests -p test_export_collisions.py
+```
+
+工具要求兩份來源檔與已發布版本逐位元組相同，逐列核對 CSV 指定的 `<config>/<seed>/<attempt>/result.json`。只匯出時限內驗證成功的 SAT，並用 C 重算碰撞、工作狀態、壓縮輸出、A／B／C 和完整 Table 1 符合情況。全部核對成功後才替換 JSONL，按 config 和數值 seed 排序，每次成功各保留一行。來源有 ERROR 或未驗證的 SAT 時，沿用報表工具的規則中止匯出。

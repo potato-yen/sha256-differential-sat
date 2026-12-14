@@ -179,7 +179,7 @@ export function Overview({ s }: Props) {
                     <Tag m={m} />
                   </button>
                 </td>
-                <td>{group(m)}</td>
+                <td>{m === "000" ? t("Baseline", "基準") : group(m)}</td>
                 <td>{pct(x.collision_success_rate)}</td>
                 <td>{pct(x.reference_path_recovery_rate)}</td>
                 <td>{pct(x.conditional_path_conformity)}</td>
@@ -280,31 +280,37 @@ export function Performance({ s }: Props) {
         <>
           <Rates s={s} list={list} log={log} />
           <div className="grid">
-            <Chart
-              title={t("Successful runtime", "成功求解時間")}
-              note={
-                t(
-                  "Min · Q1 · median · Q3 · max, inclusive quantiles.",
-                  "最小值、Q1、中位數、Q3、最大值，含端點分位數。",
-                ) +
-                (log ? " log₁₀" : "") +
-                " n = " +
-                list.map((m) => m + " " + s.configs[m].successes).join(" / ")
-              }
-              option={{
-                xAxis: cat(list),
-                yAxis: axis("s", log),
-                series: [
-                  {
-                    type: "boxplot",
-                    data: list.map((m) => ({
-                      value: box(s.configs[m].success_seconds),
-                      itemStyle: { color: color(m), borderColor: color(m) },
-                    })),
-                  },
-                ],
-              }}
-            />
+            {!list.some((m) => s.configs[m].successes) ? (
+              <Panel title={t("Successful runtime", "成功求解時間")}>
+                N/A · n = 0
+              </Panel>
+            ) : (
+              <Chart
+                title={t("Successful runtime", "成功求解時間")}
+                note={
+                  t(
+                    "Min · Q1 · median · Q3 · max, inclusive quantiles.",
+                    "最小值、Q1、中位數、Q3、最大值，含端點分位數。",
+                  ) +
+                  (log ? " log₁₀" : "") +
+                  " n = " +
+                  list.map((m) => m + " " + s.configs[m].successes).join(" / ")
+                }
+                option={{
+                  xAxis: cat(list),
+                  yAxis: axis("s", log),
+                  series: [
+                    {
+                      type: "boxplot",
+                      data: list.map((m) => ({
+                        value: box(s.configs[m].success_seconds),
+                        itemStyle: { color: color(m), borderColor: color(m) },
+                      })),
+                    },
+                  ],
+                }}
+              />
+            )}
             <Chart
               title={t("Cumulative success", "累積成功率")}
               note={
@@ -387,72 +393,111 @@ function Runtime({
     rows.find((r) => r.config === list[v[1]] && r.seed === s.seeds[v[0]])!;
   return (
     <>
-      <Chart
-        title={t("Runtime by seed", "各種子求解時間")}
-        min={Math.max(320, s.seeds.length * 15)}
-        height={155 + list.length * 32}
-        note={
-          "n = " +
-          rows.length +
-          " · SAT ▪ / TIMEOUT × · " +
-          t("Elapsed seconds", "實際經過秒數") +
-          (log ? " · log₁₀" : "")
-        }
-        click={(v) => go({ mask: list[v[1]], seed: s.seeds[v[0]] })}
-        option={{
-          grid: { top: 12, bottom: 92 },
-          legend: { show: false },
-          xAxis: {
-            ...cat(s.seeds),
-            axisLabel: { interval: s.seeds.length > 10 ? 4 : 0 },
-          },
-          yAxis: cat(list),
-          tooltip: {
-            confine: true,
-            appendTo: "body",
-            formatter: ({ value: v }: { value: number[] }) => {
-              const r = point(v);
-              return (
-                r.config +
-                " · seed " +
-                r.seed +
-                " · " +
-                r.status +
-                " · " +
-                fmt(r.solver_seconds) +
-                " s"
-              );
+      <div className="runtime">
+        <Chart
+          title={t("Runtime by seed", "各種子求解時間")}
+          data={rows.map(({ config, seed, status, solver_seconds }) => ({
+            config,
+            seed,
+            status,
+            solver_seconds,
+          }))}
+          min={Math.max(320, s.seeds.length * 15)}
+          height={155 + list.length * 32}
+          note={
+            "n = " +
+            rows.length +
+            " · SAT ▪ / TIMEOUT × · " +
+            t("Elapsed seconds", "實際經過秒數") +
+            (log ? " · log₁₀" : "")
+          }
+          click={(v) => go({ mask: list[v[1]], seed: s.seeds[v[0]] })}
+          option={{
+            grid: { top: 12, bottom: 92 },
+            legend: { show: false },
+            xAxis: {
+              ...cat(s.seeds),
+              axisLabel: { interval: s.seeds.length > 10 ? 4 : 0 },
             },
-          },
-          visualMap: {
-            show: true,
-            dimension: 2,
-            orient: "horizontal",
-            bottom: 0,
-            left: "center",
-            min: log
-              ? Math.log10(Math.min(...rows.map((r) => r.solver_seconds)))
-              : 0,
-            max: log ? Math.log10(s.timeout_seconds) : s.timeout_seconds,
-            formatter: (x: number) => fmt(log ? 10 ** x : x, 1) + " s",
-            inRange: { color: [css("border"), css("accent")] },
-          },
-          series: [
-            {
-              type: "heatmap",
-              data: data.map((v, i) => ({
-                value: [v[0], v[1], log ? Math.log10(v[2]) : v[2]],
-                label: {
-                  show: rows[i].censored,
-                  formatter: "×",
-                  color: css("canvas"),
-                  fontWeight: "bold",
-                },
-              })),
+            yAxis: cat(list),
+            tooltip: {
+              appendTo: "body",
+              confine: false,
+              position: ([x, y]: number[], _: unknown, el: HTMLElement) => {
+                const rect = document
+                  .querySelector(".runtime [role=img]")!
+                  .getBoundingClientRect();
+                const left = Math.max(
+                  8,
+                  Math.min(
+                    window.innerWidth - el.offsetWidth - 8,
+                    rect.left + x + 12,
+                  ),
+                );
+                return [left - rect.left, y + 14];
+              },
+              formatter: ({ value: v }: { value: number[] }) => {
+                const r = point(v);
+                return (
+                  r.config +
+                  " · seed " +
+                  r.seed +
+                  " · " +
+                  r.status +
+                  " · " +
+                  fmt(r.solver_seconds) +
+                  " s"
+                );
+              },
             },
-          ],
-        }}
-      />
+            visualMap: {
+              show: true,
+              dimension: 2,
+              text: [
+                s.timeout_seconds + " s",
+                log
+                  ? fmt(Math.min(...rows.map((r) => r.solver_seconds)), 2) +
+                    " s"
+                  : "0 s",
+              ],
+              textStyle: { color: css("text") },
+              orient: "horizontal",
+              bottom: 0,
+              left: "center",
+              min: log
+                ? Math.log10(Math.min(...rows.map((r) => r.solver_seconds)))
+                : 0,
+              max: log
+                ? Math.log10(
+                    Math.max(
+                      s.timeout_seconds,
+                      ...rows.map((r) => r.solver_seconds),
+                    ),
+                  )
+                : Math.max(
+                    s.timeout_seconds,
+                    ...rows.map((r) => r.solver_seconds),
+                  ),
+              formatter: (x: number) => fmt(log ? 10 ** x : x, 1) + " s",
+              inRange: { color: [css("border"), css("accent")] },
+            },
+            series: [
+              {
+                type: "heatmap",
+                data: data.map((v, i) => ({
+                  value: [v[0], v[1], log ? Math.log10(v[2]) : v[2]],
+                  label: {
+                    show: rows[i].censored,
+                    formatter: "×",
+                    color: css("canvas"),
+                    fontWeight: "bold",
+                  },
+                })),
+              },
+            ],
+          }}
+        />
+      </div>
       <Panel
         title={t("Timeout sensitivity", "時限敏感度")}
         note={t(

@@ -6,7 +6,14 @@ const browser = await chromium.launch({
 });
 const url =
   process.env.BASE_URL || "http://127.0.0.1:5177/sha256-differential-sat/";
-const pages = ["overview", "performance", "factorial", "differential"];
+const pages = [
+  "overview",
+  "performance",
+  "factorial",
+  "differential",
+  "solver",
+  "data",
+];
 const errors = [];
 await mkdir("screenshots", { recursive: true });
 try {
@@ -37,6 +44,8 @@ try {
           (theme === "light")
         )
           await button(theme === "light" ? "繁中" : "EN").click();
+        if (id === "differential")
+          await p.locator("details summary").first().click();
         await p.waitForTimeout(200);
         assert(
           await p.evaluate(
@@ -71,6 +80,15 @@ try {
   }
   await visit("performance");
   await button("Log₁₀").click();
+  await p.locator(".runtime .scroll").scrollIntoViewIfNeeded();
+  const rect = await p.locator(".runtime .scroll").boundingBox();
+  await p.mouse.move(rect.x + 490, rect.y + 95);
+  await p.waitForTimeout(300);
+  await p
+    .getByText(/seed \d+ · (SAT|TIMEOUT) ·/)
+    .last()
+    .waitFor();
+  await p.screenshot({ path: "screenshots/runtime-tooltip.png" });
   await p.locator("input[type=range]").press("Home");
   await p.getByText("0.1 s", { exact: true }).waitFor();
   await button("000").click();
@@ -81,6 +99,11 @@ try {
   await button("Reference path").click();
   await button("Hamming weight").click();
   await p.locator(".heat g[role]").nth(36).click();
+  for (const format of ["svg", "png"]) {
+    const pending = p.waitForEvent("download");
+    await p.locator(".export").first().selectOption(format);
+    assert((await pending).suggestedFilename().endsWith(format));
+  }
   await button("Individual collision").click();
   await p.locator('[aria-label="ABC"]').selectOption("001");
   await p.getByText(/No verified/).waitFor();
@@ -99,6 +122,54 @@ try {
     .getByText(/158\/162/)
     .first()
     .waitFor();
+  await visit("solver");
+  await button("propagations / decision").click();
+  await button("Log₁₀").click();
+  const point = p
+    .locator("[role=img] svg path[fill]")
+    .filter({ visible: true });
+  assert((await point.count()) >= 1600);
+  const xy = await point.nth(8).boundingBox();
+  await p.mouse.move(xy.x + xy.width / 2, xy.y + xy.height / 2);
+  await p.waitForTimeout(250);
+  await p.screenshot({ path: "screenshots/tooltip.png" });
+  await p.mouse.click(xy.x + xy.width / 2, xy.y + xy.height / 2);
+  await p.locator("dialog").waitFor();
+  await p.keyboard.press("Escape");
+  await visit("data");
+  await button("→").click();
+  await button("←").click();
+  await p.locator("input").first().fill("999");
+  await p.getByText("No matching records").waitFor();
+  await p.screenshot({ path: "screenshots/empty.png" });
+  await button("Reset").click();
+  await p.locator("article select").first().selectOption("010");
+  await p.locator("article select").nth(2).selectOption("no");
+  await p.getByText("100 / 800 runs").waitFor();
+  for (const format of ["CSV", "JSON"]) {
+    const pending = p.waitForEvent("download");
+    await button(format).click();
+    assert((await pending).suggestedFilename().endsWith(format.toLowerCase()));
+  }
+  await p.locator("tbody button").first().click();
+  await button("Inspect collision →").click();
+  await p.waitForURL(/differential.*config=010/);
+  await p.locator(".heat").first().waitFor();
+  await p.route(
+    "**/formal/summary.json",
+    async (route) => {
+      await new Promise((r) => setTimeout(r, 500));
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.getByRole("status").waitFor();
+  await p.screenshot({ path: "screenshots/loading.png" });
+  await p.getByRole("alert").waitFor();
+  await p.screenshot({ path: "screenshots/retry.png" });
+  await button("Retry").click();
+  await p.locator(".heat").first().waitFor();
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

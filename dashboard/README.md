@@ -64,3 +64,57 @@ Intervals and pattern summaries are post-hoc exploratory. They describe
 random-seed variation on one fixed CNF per configuration under this encoding,
 18-step path and Kissat setup. Frequencies do not estimate shares of the
 feasible solution space or establish logical implications or solver mechanisms.
+
+## Local web app
+
+Use Node.js 24 and npm. After generating the data as above, run these commands
+from the repository root.
+
+```sh
+cd dashboard
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5177 --strictPort
+```
+
+Open [the local dashboard](http://127.0.0.1:5177/sha256-differential-sat/).
+The hash carries the page, phase, configuration and seed. For example,
+`#differential?phase=formal&config=010&seed=101` opens a collision.
+The theme and language are saved locally. The site uses system fonts and
+fetches only generated static files at runtime.
+
+In a second terminal, run the following from the repository root. The browser
+checks use Playwright with installed Chrome by default. Set BROWSER_CHANNEL
+to another installed Playwright channel if needed.
+
+```sh
+cd dashboard
+npm run check
+npm run build
+npm test
+```
+
+Expect six pages in both themes and viewport sizes under the ignored
+`screenshots/` directory. Inspect labels, tooltips, contrast and horizontal
+scrolling. Tests also exercise phase switching, downloads, analysis controls,
+collision drill-down, solver selection, filters, pagination and load recovery.
+To test the static build, serve it with `npm run preview -- --host 127.0.0.1
+--port 4173` and run
+`BASE_URL=http://127.0.0.1:4173/sha256-differential-sat/ npm test`.
+
+Performance box plots interpolate quartiles at (n − 1)p and show the full
+successful range. Timeout sensitivity reclassifies recorded on-time successes
+at the selected threshold and charges twice that threshold for every other
+run. This is exploratory censoring. Propagations per decision uses the two
+counts from the same run and excludes absent counts and zero denominators.
+Data Explorer exports all filtered rows in the displayed order. Import ABC
+as text to retain leading zeros in spreadsheet software.
+
+## GitHub Pages
+
+Select GitHub Actions as the Pages source in repository settings.
+The workflow in `.github/workflows/deploy-dashboard.yml` installs locked
+dependencies, builds the independent C driver, verifies both batches, generates
+the JSON and builds Vite. Only the contents of `dashboard/dist` are published
+on a push to main or a manual dispatch on main. The configured project URL is
+https://potato-yen.github.io/sha256-differential-sat/ . Change the Vite base
+if serving from a different project path.

@@ -56,6 +56,8 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Finalize experimental parameters
 - [x] Evaluate all eight constraint configurations
 - [x] Verify the [offline dashboard data](../dashboard/README.md) against both reports and all 721 archived collisions (Task 2a)
+- [x] Build and locally verify the bilingual static dashboard for performance, factorial effects, differential traces, solver behavior and run exploration (Tasks 2b–2d)
+- [x] Add the GitHub Pages build and deployment workflow. Live publication remains unverified.
 - [ ] Collect and analyze experimental results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report

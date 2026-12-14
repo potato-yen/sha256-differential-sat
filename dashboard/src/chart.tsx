@@ -51,6 +51,7 @@ export function Chart({
   height = 280,
   click,
   min = 0,
+  data,
 }: {
   title: string;
   note: string;
@@ -58,6 +59,7 @@ export function Chart({
   height?: number;
   click?: (value: number[]) => void;
   min?: number;
+  data?: unknown;
 }) {
   const { theme, t, phase } = useApp();
   const ref = useRef<HTMLDivElement>(null),
@@ -83,10 +85,13 @@ export function Chart({
       nameTextStyle: { color: css("muted") },
       axisLine: { lineStyle: { color: css("border") } },
     };
-    const axisStyle = (a: any) => ({
+    const axisStyle = (a: unknown) => ({
       ...style,
-      ...a,
-      axisLabel: { ...style.axisLabel, ...a.axisLabel },
+      ...(a as object),
+      axisLabel: {
+        ...style.axisLabel,
+        ...(a as { axisLabel?: object }).axisLabel,
+      },
     });
     c.setOption(
       {
@@ -95,8 +100,15 @@ export function Chart({
         textStyle: { color: css("text"), fontFamily: "system-ui" },
         color: [css("accent"), css("ok")],
         grid: { left: 62, right: 24, top: 36, bottom: 58 },
-        tooltip: { confine: true, renderMode: "richText" },
+
         ...option,
+        tooltip: {
+          confine: true,
+          backgroundColor: css("canvas"),
+          borderColor: css("border"),
+          textStyle: { color: css("text"), fontSize: 12 },
+          ...(option.tooltip as object),
+        },
         xAxis: axisStyle(option.xAxis),
         yAxis: axisStyle(option.yAxis),
         legend: {
@@ -116,7 +128,22 @@ export function Chart({
     const svg = chart.current!.renderToSVGString(),
       file = phase + "-" + title + "." + ext;
     if (ext === "svg") return download(file, svg, "image/svg+xml");
-    if (ext === "json") return download(file, JSON.stringify(option, null, 2));
+    if (ext === "json")
+      return download(
+        file,
+        JSON.stringify(
+          {
+            phase,
+            title,
+            note,
+            data: data ?? option.series,
+            x: option.xAxis,
+            y: option.yAxis,
+          },
+          null,
+          2,
+        ),
+      );
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");

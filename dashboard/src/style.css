@@ -412,3 +412,45 @@ summary {
 .seeds button {
   font: 12px var(--mono);
 }
+input[type="number"] {
+  width: 96px;
+}
+dialog {
+  width: min(640px, 94vw);
+  max-height: 84vh;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+dialog::backdrop {
+  background: color-mix(in srgb, var(--canvas) 72%, transparent);
+}
+dialog > button {
+  margin-top: 12px;
+}
+dl div {
+  display: grid;
+  grid-template-columns: minmax(100px, 36%) 1fr;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+  font: 13px var(--mono);
+}
+th button {
+  margin-left: auto;
+  padding: 2px 4px;
+  border: none;
+  color: var(--muted);
+}
+aside {
+  overflow: auto;
+}

@@ -1,3 +1,4 @@
+import { Chart, cat, axis } from "./chart";
 import { useRef, useState } from "react";
 import {
   useApp,
@@ -10,6 +11,7 @@ import {
   fmt,
   pct,
   css,
+  color,
   download,
   type Run,
 } from "./shared";
@@ -335,7 +337,6 @@ export function Differential() {
           if (tab === 2)
             return (
               <Aggregate
-                key={mask}
                 {...common}
                 open={(seed, m) => {
                   go({ seed, mask: m });
@@ -453,7 +454,10 @@ export function Differential() {
                                 "Selected Table 2 conditions",
                                 "選用的 Table 2 條件",
                               )}
-                              note={ref.group_c_source}
+                              note={t(
+                                ref.group_c_source,
+                                "Table 2 第 7 頁，僅限選定子集。詳見 docs/validation/table2_auxiliary_conditions.md",
+                              )}
                             >
                               <Table
                                 head={[
@@ -509,8 +513,10 @@ function Aggregate({
   open: (s: number, m: string) => void;
 }) {
   const { phase, mask, t, go } = useApp(),
-    [other, set] = useState(mask === "011" ? "010" : "011"),
-    [words, filter] = useState(""),
+    [compare, set] = useState("011"),
+    other = compare === mask ? masks.find((m) => m !== mask)! : compare,
+    [selection, select] = useState({ mask, words: "" }),
+    words = selection.mask === mask ? selection.words : "",
     [i, j] = cell;
 
   return (
@@ -555,8 +561,11 @@ function Aggregate({
                                 key={w}
                                 aria-pressed={!k && words === w}
                                 onClick={() => {
-                                  if (k) go({ mask: m });
-                                  else filter(w);
+                                  if (k) {
+                                    set(mask);
+                                    go({ mask: m });
+                                  }
+                                  select({ mask: m, words: w });
                                 }}
                               >
                                 {w}/162 × {n}
@@ -591,74 +600,137 @@ function Aggregate({
             </div>
             {a.n > 0 && (
               <Load<Records> paths={[phase + "/" + mask + "/collisions"]}>
-                {(records) => (
-                  <Panel
-                    title={
-                      mask + " · " + t("ΔW pattern ranking", "ΔW 模式排名")
-                    }
-                    note={t(
-                      "Select a seed to inspect its collision. Frequencies use all successful samples. Filter changes visible rows only.",
-                      "點選種子查看碰撞。頻率分母為所有成功樣本，篩選僅改變顯示列。",
-                    )}
-                  >
-                    <div className="tools">
-                      <button onClick={() => filter("")}>
-                        {t("All", "全部")}
-                      </button>
-                      {words && words + "/162"}
-                    </div>
-                    <Table
-                      head={[
-                        "#",
-                        "n",
-                        "%",
-                        "Δ" + cols[j] + i,
-                        "ΔW",
-                        "Seed · s · Table 1",
-                      ]}
-                    >
-                      {a.patterns.map((p, index) => {
-                        const seeds = p.seeds.filter(
-                          (s) => !words || records[s].table1_words === +words,
-                        );
-                        return seeds.length ? (
-                          <tr key={index}>
-                            <td>{index + 1}</td>
-                            <td>{p.count}</td>
-                            <td>{pct(p.frequency)}</td>
-                            <td>
-                              {[
-                                ...new Set(
-                                  seeds.map((s) => records[s].xor[i][j]),
-                                ),
-                              ].join(" ")}
-                            </td>
-                            <td>
-                              <details>
-                                <summary>W0–17</summary>
-                                {p.delta_w.map((v, i) => (
-                                  <div key={i}>
-                                    W{i} {v}
+                {(records) => {
+                  const points = a.patterns.flatMap((p, index) =>
+                    p.seeds.flatMap((s, k) =>
+                      words && records[s].table1_words !== +words
+                        ? []
+                        : [[index, p.seconds[k], s, records[s].table1_words]],
+                    ),
+                  );
+                  return (
+                    <>
+                      <Chart
+                        title={
+                          mask +
+                          " · " +
+                          t(
+                            "Successful runtime by ΔW pattern",
+                            "各 ΔW 模式成功時間",
+                          )
+                        }
+                        note={
+                          "n = " +
+                          points.length +
+                          " · " +
+                          t(
+                            "Pattern rank by count, ties in first-seed order. Select a point to inspect.",
+                            "橫軸按出現次數排序，同次數依首次種子排序。點選資料點查看碰撞。",
+                          )
+                        }
+                        click={(v) => open(v[2], mask)}
+                        option={{
+                          xAxis: {
+                            ...cat(a.patterns.map((_, i) => String(i + 1))),
+                            axisLabel: { interval: "auto" },
+                          },
+                          yAxis: axis("s"),
+                          tooltip: {
+                            formatter: ({ value: v }: { value: number[] }) =>
+                              "#" +
+                              (v[0] + 1) +
+                              " · seed " +
+                              v[2] +
+                              "<br/>" +
+                              fmt(v[1]) +
+                              " s · " +
+                              v[3] +
+                              "/162",
+                          },
+                          series: [
+                            {
+                              type: "scatter",
+                              color: color(mask),
+                              data: points,
+                              symbolSize: 8,
+                            },
+                          ],
+                        }}
+                      />
+                      <Panel
+                        title={
+                          mask + " · " + t("ΔW pattern ranking", "ΔW 模式排名")
+                        }
+                        note={t(
+                          "Select a seed to inspect its collision. Frequencies use all successful samples. Filter changes visible rows only.",
+                          "點選種子查看碰撞。頻率分母為所有成功樣本，篩選僅改變顯示列。",
+                        )}
+                      >
+                        <div className="tools">
+                          <button onClick={() => select({ mask, words: "" })}>
+                            {t("All", "全部")}
+                          </button>
+                          {words && words + "/162"}
+                        </div>
+                        <Table
+                          head={[
+                            "#",
+                            "n",
+                            "%",
+                            "Δ" + cols[j] + i,
+                            "ΔW",
+                            "Seed · s · Table 1",
+                          ]}
+                        >
+                          {a.patterns.map((p, index) => {
+                            const seeds = p.seeds.filter(
+                              (s) =>
+                                !words || records[s].table1_words === +words,
+                            );
+                            return seeds.length ? (
+                              <tr key={index}>
+                                <td>{index + 1}</td>
+                                <td>{p.count}</td>
+                                <td>{pct(p.frequency)}</td>
+                                <td>
+                                  {[
+                                    ...new Set(
+                                      seeds.map((s) => records[s].xor[i][j]),
+                                    ),
+                                  ].join(" ")}
+                                </td>
+                                <td>
+                                  <details>
+                                    <summary>W0–17</summary>
+                                    {p.delta_w.map((v, i) => (
+                                      <div key={i}>
+                                        W{i} {v}
+                                      </div>
+                                    ))}
+                                  </details>
+                                </td>
+                                <td>
+                                  <div className="tools seeds">
+                                    {seeds.map((s) => (
+                                      <button
+                                        key={s}
+                                        onClick={() => open(s, mask)}
+                                      >
+                                        {s} ·{" "}
+                                        {fmt(p.seconds[p.seeds.indexOf(s)])} ·{" "}
+                                        {records[s].table1_words}
+                                      </button>
+                                    ))}
                                   </div>
-                                ))}
-                              </details>
-                            </td>
-                            <td>
-                              <div className="tools seeds">
-                                {seeds.map((s) => (
-                                  <button key={s} onClick={() => open(s, mask)}>
-                                    {s} · {fmt(p.seconds[p.seeds.indexOf(s)])} ·{" "}
-                                    {records[s].table1_words}
-                                  </button>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null;
-                      })}
-                    </Table>
-                  </Panel>
-                )}
+                                </td>
+                              </tr>
+                            ) : null;
+                          })}
+                        </Table>
+                      </Panel>
+                    </>
+                  );
+                }}
               </Load>
             )}
           </>

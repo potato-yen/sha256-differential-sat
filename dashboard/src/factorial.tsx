@@ -33,7 +33,7 @@ type Analysis = {
   bootstrap: { seed: number; resamples: number };
 };
 const metrics = ["success_pp", "par2_seconds"] as const;
-const names = ["Δ Success (pp)", "Δ PAR2 (s)"];
+
 function interval(e: Effect, sign = 1) {
   return (
     fmt(sign * e.mean) +
@@ -48,6 +48,7 @@ function interval(e: Effect, sign = 1) {
 }
 export function Pair({ s }: { s: Summary }) {
   const { phase, mask, go, t } = useApp(),
+    names = [t("Δ Success (pp)", "Δ 成功率 (pp)"), "Δ PAR2 (s)"],
     [other, set] = useState(mask === "010" ? "000" : "010");
   const b = other === mask ? masks.find((x) => x !== mask)! : other;
   return (
@@ -97,7 +98,7 @@ export function Pair({ s }: { s: Summary }) {
               <Table
                 head={[
                   "Δ",
-                  "Mean [95% CI]",
+                  t("Mean [95% CI]", "平均 [95% 信賴區間]"),
                   t("Improved", "改善"),
                   t("Worsened", "惡化"),
                   t("Tied", "持平"),
@@ -155,6 +156,7 @@ const flip = (m: string, i: number) =>
   m.slice(0, i) + (m[i] === "0" ? "1" : "0") + m.slice(i + 1);
 export function Factorial({ s }: { s: Summary }) {
   const { mask, go, t, phase } = useApp(),
+    names = [t("Δ Success (pp)", "Δ 成功率 (pp)"), "Δ PAR2 (s)"],
     x = s.configs[mask];
   const [factor, set] = useState(0);
   return (
@@ -186,25 +188,26 @@ export function Factorial({ s }: { s: Summary }) {
             .map((f) => f + " " + (x.solver_all[f].median ?? "N/A"))
             .join(" · ")}
         </code>
-        <Table head={["ABC", ...names]}>
-          {[0, 1, 2].map((i) => {
-            const m = flip(mask, i),
-              y = s.configs[m];
-            return (
-              <tr key={m}>
-                <td>
-                  <Tag m={m} />
-                </td>
-                <td>
-                  {fmt(
-                    100 * (y.collision_success_rate - x.collision_success_rate),
-                  )}
-                </td>
-                <td>{fmt(y.par2_seconds - x.par2_seconds)}</td>
-              </tr>
-            );
-          })}
-        </Table>
+        <Load<Analysis> paths={[phase + "/comparisons"]}>
+          {(d) => (
+            <Table head={["ABC", ...names]}>
+              {[0, 1, 2].map((i) => {
+                const m = flip(mask, i),
+                  pair = d.pairs[[m, mask].sort().join("-")],
+                  sign = mask < m ? 1 : -1;
+                return (
+                  <tr key={m}>
+                    <td>
+                      <Tag m={m} />
+                    </td>
+                    <td>{fmt(sign * pair.success_pp.mean)}</td>
+                    <td>{fmt(sign * pair.par2_seconds.mean)}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+        </Load>
       </Panel>
       <Load<Analysis> paths={[phase + "/comparisons"]}>
         {(d) => (

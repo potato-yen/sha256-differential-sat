@@ -5,6 +5,8 @@ import {
   ChartNoAxesCombined,
   GitFork,
   Grid3X3,
+  Activity,
+  Database,
   Menu,
   Sun,
   Moon,
@@ -22,6 +24,7 @@ import {
 import { Overview, Performance } from "./performance";
 import { Factorial } from "./factorial";
 import { Differential } from "./differential";
+import { Solver, DataExplorer } from "./records";
 import "./style.css";
 
 const pages = [
@@ -29,6 +32,8 @@ const pages = [
   ["performance", "Performance", "求解效能", ChartNoAxesCombined, Performance],
   ["factorial", "Factorial Analysis", "因子分析", GitFork, Factorial],
   ["differential", "Differential Explorer", "差分探索", Grid3X3, Differential],
+  ["solver", "Solver Behavior", "求解器行為", Activity, Solver],
+  ["data", "Data Explorer", "資料探索", Database, DataExplorer],
 ] as const;
 function route(): Route {
   const [id, query] = location.hash.slice(1).split("?"),

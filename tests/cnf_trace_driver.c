@@ -86,7 +86,7 @@ static void print_state(sha256_state s)
 }
 
 /* Count how many of the 32 approved Table 2 bit conditions (Group C) hold on trace. */
-static unsigned count_group_c_message(const sha256_trace *trace)
+static unsigned count_group_c_message(const sha256_trace *trace, char checks[GROUP_C_PER_MESSAGE + 1])
 {
     static const unsigned idx_9_18_29[] = {9U, 18U, 29U};
     static const unsigned idx_6_20_25[] = {6U, 20U, 25U};
@@ -96,43 +96,48 @@ static unsigned count_group_c_message(const sha256_trace *trace)
 
     const sha256_state *s = trace->after_step;
     const uint32_t *w = trace->w;
-    unsigned satisfied = 0U;
+    /* One ASCII flag per selected bit, in Table 2 order. */
+    unsigned n = 0U;
 
     /* Table 2, Step 4 (8 conditions) */
-    satisfied += (unsigned)(word_bit(s[3].b, 31U) == word_bit(s[3].c, 31U));
-    satisfied += (unsigned)(word_bit(s[3].f, 31U) == word_bit(s[3].g, 31U));
+    checks[n++] = '0' + (word_bit(s[3].b, 31U) == word_bit(s[3].c, 31U));
+    checks[n++] = '0' + (word_bit(s[3].f, 31U) == word_bit(s[3].g, 31U));
     const uint32_t s0_a3 = big_sigma0(s[3].a);
     for (size_t k = 0; k < sizeof idx_9_18_29 / sizeof idx_9_18_29[0]; ++k)
-        satisfied += (unsigned)((word_bit(w[4], idx_9_18_29[k]) ^ 1U) == word_bit(s0_a3, idx_9_18_29[k]));
+        checks[n++] = '0' + ((word_bit(w[4], idx_9_18_29[k]) ^ 1U) == word_bit(s0_a3, idx_9_18_29[k]));
     const uint32_t s1_e3 = big_sigma1(s[3].e);
     for (size_t k = 0; k < sizeof idx_6_20_25 / sizeof idx_6_20_25[0]; ++k)
-        satisfied += (unsigned)((word_bit(w[4], idx_6_20_25[k]) ^ 1U) == word_bit(s1_e3, idx_6_20_25[k]));
+        checks[n++] = '0' + ((word_bit(w[4], idx_6_20_25[k]) ^ 1U) == word_bit(s1_e3, idx_6_20_25[k]));
 
     /* Table 2, Step 5 (14 conditions) */
-    satisfied += (unsigned)((word_bit(s[4].a, 31U) ^ 1U) == word_bit(s[4].c, 31U));
-    satisfied += (unsigned)(word_bit(s[4].e, 31U) == 1U);
+    checks[n++] = '0' + ((word_bit(s[4].a, 31U) ^ 1U) == word_bit(s[4].c, 31U));
+    checks[n++] = '0' + (word_bit(s[4].e, 31U) == 1U);
     for (size_t k = 0; k < sizeof idx_9_18_29 / sizeof idx_9_18_29[0]; ++k)
-        satisfied += (unsigned)(word_bit(s[3].e, idx_9_18_29[k]) == word_bit(s[3].f, idx_9_18_29[k]));
+        checks[n++] = '0' + (word_bit(s[3].e, idx_9_18_29[k]) == word_bit(s[3].f, idx_9_18_29[k]));
     const uint32_t s1_e4 = big_sigma1(s[4].e);
     for (size_t k = 0; k < sizeof idx_step5_w5 / sizeof idx_step5_w5[0]; ++k)
-        satisfied += (unsigned)((word_bit(w[5], idx_step5_w5[k]) ^ 1U) == word_bit(s1_e4, idx_step5_w5[k]));
+        checks[n++] = '0' + ((word_bit(w[5], idx_step5_w5[k]) ^ 1U) == word_bit(s1_e4, idx_step5_w5[k]));
 
     /* Table 2, Step 6 (1 condition) */
-    satisfied += (unsigned)(word_bit(s[5].a, 31U) == word_bit(s[5].b, 31U));
+    checks[n++] = '0' + (word_bit(s[5].a, 31U) == word_bit(s[5].b, 31U));
 
     /* Table 2, Step 7 (4 conditions) */
     for (size_t k = 0; k < sizeof idx_step7_e6 / sizeof idx_step7_e6[0]; ++k)
-        satisfied += (unsigned)(word_bit(s[6].e, idx_step7_e6[k]) == 1U);
+        checks[n++] = '0' + (word_bit(s[6].e, idx_step7_e6[k]) == 1U);
 
     /* Table 2, Step 8 (3 conditions): 32-bit modular sum Sigma1(e7) + h7 */
     const uint32_t sum8 = (uint32_t)(big_sigma1(s[7].e) + s[7].h);
     for (size_t k = 0; k < sizeof idx_6_9_18 / sizeof idx_6_9_18[0]; ++k)
-        satisfied += (unsigned)((word_bit(w[8], idx_6_9_18[k]) ^ 1U) == word_bit(sum8, idx_6_9_18[k]));
+        checks[n++] = '0' + ((word_bit(w[8], idx_6_9_18[k]) ^ 1U) == word_bit(sum8, idx_6_9_18[k]));
 
     /* Table 2, Steps 9 and 10 (2 conditions) */
-    satisfied += (unsigned)(word_bit(s[8].e, 31U) == 1U);
-    satisfied += (unsigned)(word_bit(s[9].e, 31U) == 1U);
+    checks[n++] = '0' + (word_bit(s[8].e, 31U) == 1U);
+    checks[n++] = '0' + (word_bit(s[9].e, 31U) == 1U);
 
+    checks[n] = '\0';
+    unsigned satisfied = 0U;
+    for (unsigned i = 0; i < n; ++i)
+        satisfied += checks[i] == '1';
     return satisfied;
 }
 
@@ -178,8 +183,9 @@ static int verify_pair(void)
         }
     }
 
-    const unsigned c_m1 = count_group_c_message(&trace[0]);
-    const unsigned c_m2 = count_group_c_message(&trace[1]);
+    char checks[GROUP_C_PER_MESSAGE + 1];
+    const unsigned c_m1 = count_group_c_message(&trace[0], checks);
+    const unsigned c_m2 = count_group_c_message(&trace[1], checks);
     const unsigned c_total = c_m1 + c_m2;
 
     printf("{\n"
@@ -233,11 +239,18 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "--verify-pair") == 0)
         return verify_pair();
 
+    if (argc == 2 && strcmp(argv[1], "--table1") == 0) {
+        for (unsigned i = 0; i < STEPS; ++i)
+            for (unsigned j = 0; j < 9; ++j)
+                printf("%08" PRIx32 "%c", table1_path[i][j], j == 8 ? '\n' : ' ');
+        return EXIT_SUCCESS;
+    }
+    const int dashboard = argc == 2 && strcmp(argv[1], "--dashboard") == 0;
     uint8_t block[SHA256_BLOCK_SIZE];
     const sha256_options options = {STEPS, NULL};
     sha256_result result;
     sha256_trace trace;
-    if (argc != 1 || fread(block, 1, sizeof block, stdin) != sizeof block
+    if ((!dashboard && argc != 1) || fread(block, 1, sizeof block, stdin) != sizeof block
         || fgetc(stdin) != EOF || ferror(stdin)
         || sha256_compress(block, &options, &result, &trace) != 0)
         return EXIT_FAILURE;
@@ -248,5 +261,10 @@ int main(int argc, char **argv)
     for (unsigned t = 0; t < STEPS; ++t)
         print_state(trace.after_step[t]);
     print_state(result.output);
+    if (dashboard) {
+        char checks[GROUP_C_PER_MESSAGE + 1];
+        count_group_c_message(&trace, checks);
+        puts(checks);
+    }
     return EXIT_SUCCESS;
 }

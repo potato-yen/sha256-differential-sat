@@ -2,3 +2,4 @@
 /build/
 __pycache__/
 docs/superpowers/
+/dashboard/public/data/

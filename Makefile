@@ -73,6 +73,7 @@ test-cnf-kissat: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_KISSAT="$(KISSAT)" $(PYTHON) -m unittest discover -s tests -p test_run_experiment.py
 
 test-experiment-analysis: $(CNF_TRACE_DRIVER)
+	$(PYTHON) -m unittest discover -s tests -p test_dashboard_data.py
 	$(PYTHON) -m unittest discover -s tests -p test_experiment_analysis.py
 	$(PYTHON) -m unittest discover -s tests -p test_fixed_input_checks.py
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_run_experiment.py

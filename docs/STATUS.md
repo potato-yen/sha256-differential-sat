@@ -55,6 +55,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Conduct preliminary feasibility experiments
 - [x] Finalize experimental parameters
 - [x] Evaluate all eight constraint configurations
+- [x] Verify the [offline dashboard data](../dashboard/README.md) against both reports and all 721 archived collisions (Task 2a)
 - [ ] Collect and analyze experimental results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report

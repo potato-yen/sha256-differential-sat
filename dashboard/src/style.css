@@ -1,0 +1,383 @@
+:root {
+  --canvas: #10141c;
+  --surface: #1c2330;
+  --border: #30394a;
+  --text: #e8ecf4;
+  --muted: #94a3b8;
+  --accent: #a78bfa;
+  --ok: #5eead4;
+  --error: #f87171;
+  --c000: #94a3b8;
+  --c001: #e07a91;
+  --c010: #a78bfa;
+  --c011: #d08be8;
+  --c100: #60a5fa;
+  --c101: #38bdf8;
+  --c110: #2dd4bf;
+  --c111: #e5b567;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --side: 224px;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --canvas: #f5f6fa;
+  --surface: #ffffff;
+  --border: #dce1ea;
+  --text: #1e293b;
+  --muted: #64748b;
+  --accent: #7654c4;
+  --ok: #0f8878;
+  --error: #dc5260;
+  --c000: #64748b;
+  --c001: #bd4567;
+  --c010: #7654c4;
+  --c011: #ac54c6;
+  --c100: #3275ce;
+  --c101: #0585b5;
+  --c110: #108b7f;
+  --c111: #ad7416;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font:
+    14px/1.55 Inter,
+    system-ui,
+    "Noto Sans TC",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--side);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  padding: 24px 12px;
+}
+.brand,
+nav a,
+header,
+.tools,
+.between,
+.tag,
+.switch,
+button,
+header a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand {
+  font-size: 18px;
+  font-weight: 650;
+  gap: 12px;
+  line-height: 1.3;
+  padding: 0 12px 36px;
+}
+.brand svg,
+a {
+  color: var(--accent);
+}
+small,
+footer,
+.crumb,
+p,
+th,
+label {
+  color: var(--muted);
+}
+small,
+footer,
+.crumb {
+  font-size: 12px;
+}
+small {
+  display: block;
+  font-weight: 500;
+}
+nav small {
+  letter-spacing: 1.4px;
+  padding: 0 12px 12px;
+}
+nav a {
+  color: var(--muted);
+  padding: 12px;
+  gap: 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+a {
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+nav a:hover,
+button:hover,
+tbody tr:hover {
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+nav a[aria-current],
+button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding: 16px 12px 0;
+  line-height: 1.9;
+}
+main {
+  margin-left: var(--side);
+}
+header {
+  height: 64px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+}
+.switch {
+  margin-left: auto;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+}
+.switch button,
+header > button {
+  border: none;
+  background: none;
+}
+header a {
+  color: var(--text);
+  font-size: 13px;
+  padding-left: 8px;
+}
+button,
+select,
+input {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  accent-color: var(--accent);
+  max-width: 100%;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button svg {
+  width: 17px;
+  height: 17px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.menu {
+  display: none;
+}
+article {
+  padding: 24px 32px 48px;
+  display: grid;
+  gap: 20px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  font-weight: 630;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 14px;
+}
+p {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+section {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+section p {
+  font-size: 13px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.tools,
+.between {
+  flex-wrap: wrap;
+}
+.between {
+  justify-content: space-between;
+}
+.export {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font: 13px/1.4 var(--mono);
+}
+td,
+th {
+  text-align: right;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+th {
+  font: 500 12px system-ui;
+}
+tr:last-child td {
+  border: 0;
+}
+.tag {
+  display: inline-flex;
+  color: var(--text);
+  font: 13px var(--mono);
+}
+.tag i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-block: 1px solid var(--border);
+  padding: 16px 0;
+  gap: 16px;
+}
+.stats div + div {
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+.stats strong {
+  font: 500 28px/1.5 var(--mono);
+}
+.stats div:nth-child(2) strong {
+  color: var(--ok);
+}
+code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+[role="alert"],
+.error {
+  color: var(--error);
+}
+.ok {
+  color: var(--ok);
+}
+@media (max-width: 1150px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  article,
+  header {
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 850px) {
+  aside {
+    display: none;
+    top: 56px;
+  }
+  aside.open {
+    display: flex;
+  }
+  main {
+    margin: 0;
+  }
+  .menu {
+    display: flex;
+  }
+  .crumb {
+    display: none;
+  }
+  header {
+    height: 56px;
+    gap: 4px;
+    padding: 0 8px;
+  }
+  header button {
+    padding: 7px;
+  }
+  header a {
+    font-size: 0;
+    gap: 0;
+  }
+  article {
+    padding: 16px;
+    gap: 16px;
+  }
+  section {
+    padding: 16px;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats div + div {
+    padding: 0;
+    border: none;
+  }
+  .stats strong {
+    font-size: 24px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  nav a {
+    transition: background-color 0.12s;
+  }
+}

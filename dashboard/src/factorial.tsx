@@ -1,0 +1,339 @@
+import { useState } from "react";
+import { Chart, cat, axis, dot } from "./chart";
+import {
+  useApp,
+  type Summary,
+  Load,
+  masks,
+  Panel,
+  Tag,
+  Table,
+  fmt,
+  pct,
+  fields,
+  color,
+  css,
+} from "./shared";
+type Effect = {
+  mean: number;
+  ci95: number[];
+  differences: number[];
+  counts: Record<string, number>;
+  rates: Record<string, number>;
+};
+type Contrast = {
+  success_pp: Effect;
+  par2_seconds: Effect;
+  simple_factor?: string;
+};
+type Analysis = {
+  seeds: number[];
+  pairs: Record<string, Contrast>;
+  factorial: Record<string, Contrast>;
+  bootstrap: { seed: number; resamples: number };
+};
+const metrics = ["success_pp", "par2_seconds"] as const;
+const names = ["Δ Success (pp)", "Δ PAR2 (s)"];
+function interval(e: Effect, sign = 1) {
+  return (
+    fmt(sign * e.mean) +
+    " [" +
+    [...e.ci95]
+      .map((x) => x * sign)
+      .sort((a, b) => a - b)
+      .map((x) => fmt(x))
+      .join(", ") +
+    "]"
+  );
+}
+export function Pair({ s }: { s: Summary }) {
+  const { phase, mask, go, t } = useApp(),
+    [other, set] = useState(mask === "010" ? "000" : "010");
+  const b = other === mask ? masks.find((x) => x !== mask)! : other;
+  return (
+    <Load<Analysis> paths={[phase + "/comparisons"]}>
+      {(data) => {
+        const sign = mask < b ? 1 : -1,
+          p = data.pairs[[mask, b].sort().join("-")];
+        return (
+          <>
+            <Panel
+              title={t("Paired seed comparison", "種子配對比較")}
+              note={
+                t(
+                  "Post-hoc exploratory paired bootstrap 95% CI. Seed variation on one instance per configuration only.",
+                  "事後探索性配對 bootstrap 95% 信賴區間，僅反映各配置單一實例的種子變異。",
+                ) +
+                " B = " +
+                data.bootstrap.resamples +
+                " · seed " +
+                data.bootstrap.seed
+              }
+            >
+              <div className="tools">
+                <select
+                  aria-label="From"
+                  value={mask}
+                  onChange={(e) => go({ mask: e.target.value })}
+                >
+                  {masks.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+                →
+                <select
+                  aria-label="To"
+                  value={b}
+                  onChange={(e) => set(e.target.value)}
+                >
+                  {masks
+                    .filter((m) => m !== mask)
+                    .map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                </select>{" "}
+                {b} − {mask}
+              </div>
+              <Table
+                head={[
+                  "Δ",
+                  "Mean [95% CI]",
+                  t("Improved", "改善"),
+                  t("Worsened", "惡化"),
+                  t("Tied", "持平"),
+                ]}
+              >
+                {metrics.map((k, i) => (
+                  <tr key={k}>
+                    <td>{names[i]}</td>
+                    <td>{interval(p[k], sign)}</td>
+                    {(sign === 1
+                      ? ["improved", "worsened", "tied"]
+                      : ["worsened", "improved", "tied"]
+                    ).map((x) => (
+                      <td key={x}>
+                        {p[k].counts[x]} ({pct(p[k].rates[x])})
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+            <div className="grid">
+              {metrics.map((k, i) => (
+                <Chart
+                  key={k}
+                  title={names[i]}
+                  note={
+                    b + " − " + mask + " · n = " + s.seeds.length + " · seed"
+                  }
+                  option={{
+                    xAxis: {
+                      ...cat(data.seeds),
+                      axisLabel: { interval: "auto" },
+                    },
+                    yAxis: axis(i ? "s" : "pp"),
+                    series: [
+                      {
+                        type: "bar",
+                        data: p[k].differences.map((v) =>
+                          dot(v * sign, css("accent")),
+                        ),
+                      },
+                    ],
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        );
+      }}
+    </Load>
+  );
+}
+const flip = (m: string, i: number) =>
+  m.slice(0, i) + (m[i] === "0" ? "1" : "0") + m.slice(i + 1);
+export function Factorial({ s }: { s: Summary }) {
+  const { mask, go, t, phase } = useApp(),
+    x = s.configs[mask];
+  const [factor, set] = useState(0);
+  return (
+    <>
+      <Panel
+        title={t("Constraint combinations", "約束組合")}
+        note={t(
+          "Toggle one factor. Changes below are relative to the selected configuration. Solver medians include censored observations.",
+          "切換單一因子。下方變化以目前配置為基準。求解器中位數包含截尾觀測。",
+        )}
+      >
+        <div className="tools">
+          <Tag m={mask} />
+          {[..."ABC"].map((a, i) => (
+            <button
+              key={a}
+              aria-pressed={mask[i] === "1"}
+              onClick={() => go({ mask: flip(mask, i) })}
+            >
+              {a} {mask[i] === "1" ? "✓" : "−"}
+            </button>
+          ))}{" "}
+          {t("Success", "成功率")} {pct(x.collision_success_rate)} · PAR2{" "}
+          {fmt(x.par2_seconds)} s · {t("Median", "中位數")}{" "}
+          {fmt(x.median_seconds)} s
+        </div>
+        <code>
+          {fields
+            .map((f) => f + " " + (x.solver_all[f].median ?? "N/A"))
+            .join(" · ")}
+        </code>
+        <Table head={["ABC", ...names]}>
+          {[0, 1, 2].map((i) => {
+            const m = flip(mask, i),
+              y = s.configs[m];
+            return (
+              <tr key={m}>
+                <td>
+                  <Tag m={m} />
+                </td>
+                <td>
+                  {fmt(
+                    100 * (y.collision_success_rate - x.collision_success_rate),
+                  )}
+                </td>
+                <td>{fmt(y.par2_seconds - x.par2_seconds)}</td>
+              </tr>
+            );
+          })}
+        </Table>
+      </Panel>
+      <Load<Analysis> paths={[phase + "/comparisons"]}>
+        {(d) => (
+          <>
+            <div className="grid">
+              {metrics.map((k, i) => (
+                <Chart
+                  key={k}
+                  title={names[i]}
+                  note={
+                    t("Main and interaction effects", "主效應與交互作用") +
+                    " · n = " +
+                    d.seeds.length
+                  }
+                  option={{
+                    grid: { left: 86 },
+                    xAxis: axis(i ? "s" : "pp"),
+                    yAxis: cat(Object.keys(d.factorial)),
+                    series: [
+                      {
+                        type: "bar",
+                        data: Object.values(d.factorial).map((x) => x[k].mean),
+                      },
+                    ],
+                  }}
+                />
+              ))}
+            </div>
+            <Panel
+              title={t("Interaction profiles", "交互作用剖面")}
+              note={t(
+                "Each line holds the other two factors fixed. Select the horizontal factor.",
+                "每條線固定其他兩個因子，選擇水平軸因子。",
+              )}
+            >
+              <div className="tools">
+                {[..."ABC"].map((x, i) => (
+                  <button
+                    key={x}
+                    onClick={() => set(i)}
+                    aria-pressed={factor === i}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
+            </Panel>
+            <div className="grid">
+              {metrics.map((k, i) => (
+                <Chart
+                  key={k}
+                  title={i ? "PAR2 (s)" : t("Success (%)", "成功率 (%)")}
+                  note={"n = " + s.seeds.length + " / ABC"}
+                  option={{
+                    grid: { top: 62 },
+                    xAxis: cat([0, 1].map((v) => "ABC"[factor] + " = " + v)),
+                    yAxis: axis(i ? "s" : "%"),
+                    series: masks
+                      .filter((m) => m[factor] === "0")
+                      .map((m) => {
+                        const pair = [m, flip(m, factor)];
+                        return {
+                          type: "line",
+                          name: pair.join(" → "),
+                          color: color(m),
+                          data: pair.map((a) =>
+                            dot(
+                              i
+                                ? s.configs[a].par2_seconds
+                                : s.configs[a].collision_success_rate * 100,
+                              color(a),
+                            ),
+                          ),
+                        };
+                      }),
+                  }}
+                />
+              ))}
+            </div>
+            <Panel
+              title={t("Factorial and simple effects", "因子與簡單效應")}
+              note={t(
+                "Post-hoc exploratory paired bootstrap 95% CI. Differences of differences averaged over remaining factors. Pair rows show addition of one constraint.",
+                "事後探索性配對 bootstrap 95% 信賴區間。差中之差對其餘因子取平均。配對列表示加入一項約束。",
+              )}
+            >
+              <Table
+                head={[
+                  "ABC",
+                  ...names,
+                  t(
+                    "Improved / worse / tied · success",
+                    "成功改善／惡化／持平",
+                  ),
+                  "PAR2",
+                ]}
+              >
+                {[
+                  ...Object.entries(d.factorial),
+                  ...Object.entries(d.pairs).filter(([, v]) => v.simple_factor),
+                ].map(([key, v]) => (
+                  <tr key={key}>
+                    <td>{key.replace("-", " → ")}</td>
+                    {metrics.map((k) => (
+                      <td key={k}>{interval(v[k])}</td>
+                    ))}
+                    {metrics.map((k) => (
+                      <td key={k}>
+                        {v.simple_factor
+                          ? Object.keys(v[k].counts)
+                              .map(
+                                (a) =>
+                                  v[k].counts[a] +
+                                  " (" +
+                                  pct(v[k].rates[a]) +
+                                  ")",
+                              )
+                              .join(" / ")
+                          : "—"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+          </>
+        )}
+      </Load>
+      <Pair s={s} />
+    </>
+  );
+}

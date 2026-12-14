@@ -381,3 +381,34 @@ code {
     transition: background-color 0.12s;
   }
 }
+.heat {
+  display: block;
+  width: 100%;
+  min-width: 450px;
+  height: auto;
+}
+.heat g[role] {
+  cursor: pointer;
+}
+.heat g[role]:hover rect,
+.heat g[role]:focus-visible rect {
+  stroke: var(--text);
+}
+.stack {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 16px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.seeds {
+  min-width: 200px;
+  max-width: 540px;
+  white-space: normal;
+}
+.seeds button {
+  font: 12px var(--mono);
+}

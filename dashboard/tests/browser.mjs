@@ -6,7 +6,7 @@ const browser = await chromium.launch({
 });
 const url =
   process.env.BASE_URL || "http://127.0.0.1:5177/sha256-differential-sat/";
-const pages = ["overview", "performance", "factorial"];
+const pages = ["overview", "performance", "factorial", "differential"];
 const errors = [];
 await mkdir("screenshots", { recursive: true });
 try {
@@ -77,6 +77,28 @@ try {
   await visit("factorial");
   await button("A −").click();
   await p.waitForURL(/config=100/);
+  await visit("differential");
+  await button("Reference path").click();
+  await button("Hamming weight").click();
+  await p.locator(".heat g[role]").nth(36).click();
+  await button("Individual collision").click();
+  await p.locator('[aria-label="ABC"]').selectOption("001");
+  await p.getByText(/No verified/).waitFor();
+  await p.locator('[aria-label="Sample"]').selectOption("3");
+  await p
+    .getByText(/162\/162/)
+    .first()
+    .waitFor();
+  await p.locator('[aria-label="ABC"]').selectOption("010");
+  await button("Aggregate").click();
+  await button("158/162 × 5").click();
+  assert.equal(await p.locator(".seeds button").count(), 5);
+  await p.screenshot({ path: "screenshots/aggregate.png" });
+  await p.locator(".seeds button").first().click();
+  await p
+    .getByText(/158\/162/)
+    .first()
+    .waitFor();
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

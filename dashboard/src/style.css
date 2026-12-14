@@ -133,10 +133,10 @@ button[aria-pressed="true"] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-:root:not([data-theme="light"]) .performance-picks button[aria-pressed="true"] {
+:root[data-theme="dark"] .picks button[aria-pressed="true"] {
   color: var(--text);
-  background: color-mix(in srgb, var(--accent) 32%, var(--canvas));
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: #39394f;
+  box-shadow: inset 0 0 0 1px #797499;
 }
 footer {
   margin-top: auto;

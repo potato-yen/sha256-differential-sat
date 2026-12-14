@@ -271,7 +271,7 @@ export function Performance({ s }: Props) {
   return (
     <>
       <div className="between">
-        <Picks toggleAll list={list} set={set} />
+        <Picks list={list} set={set} />
         <Scale log={log} set={scale} />
       </div>
       {!list.length ? (

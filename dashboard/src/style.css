@@ -177,6 +177,10 @@ input {
   accent-color: var(--accent);
   max-width: 100%;
 }
+input[type="range"] {
+  padding: 0;
+  vertical-align: middle;
+}
 button,
 select {
   cursor: pointer;

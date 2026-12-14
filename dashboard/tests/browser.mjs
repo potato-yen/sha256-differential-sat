@@ -97,6 +97,15 @@ try {
     assert((await download).suggestedFilename().endsWith("." + format));
   }
   await visit("performance");
+  const selected = p.locator('.performance-picks button[aria-pressed="true"] .tag');
+  assert.equal(await selected.count(), 8);
+  await button("All").click();
+  await p.getByText("Select a configuration", { exact: true }).waitFor();
+  assert.equal(await selected.count(), 0);
+  await button("000").click();
+  assert.equal(await selected.count(), 1);
+  await button("All").click();
+  assert.equal(await selected.count(), 8);
   await button("Log₁₀").click();
   await p.locator(".runtime .scroll").scrollIntoViewIfNeeded();
   const rect = await p.locator(".runtime .scroll").boundingBox();

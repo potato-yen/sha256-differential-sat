@@ -134,16 +134,24 @@ export function Tag({ m }: { m: string }) {
   );
 }
 export function Picks({
+  toggleAll = false,
   list,
   set,
 }: {
+  toggleAll?: boolean;
   list: string[];
   set: (v: string[]) => void;
 }) {
   const { t } = useApp();
+  const allSelected = list.length === masks.length;
   return (
-    <div className="tools">
-      <button onClick={() => set(masks)}>{t("All", "全部")}</button>
+    <div className={toggleAll ? "tools performance-picks" : "tools"}>
+      <button
+        aria-pressed={toggleAll ? allSelected : undefined}
+        onClick={() => set(toggleAll && allSelected ? [] : masks)}
+      >
+        {t("All", "全部")}
+      </button>
       {masks.map((m) => (
         <button
           key={m}

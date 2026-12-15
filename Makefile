@@ -77,6 +77,7 @@ test-experiment-analysis: $(CNF_TRACE_DRIVER)
 	$(PYTHON) -m unittest discover -s tests -p test_experiment_analysis.py
 	$(PYTHON) -m unittest discover -s tests -p test_fixed_input_checks.py
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_run_experiment.py
+	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_followup.py
 
 clean:
 	rm -rf $(BUILD_DIR)

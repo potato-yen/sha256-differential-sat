@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Current Phase
 
@@ -59,6 +59,8 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Build and locally verify the bilingual static dashboard for performance, factorial effects, differential traces, solver behavior and run exploration (Tasks 2b–2d)
 - [x] Add the GitHub Pages build and deployment workflow. Live publication remains unverified.
 - [ ] Collect and analyze experimental results
+- [x] Implement the exploratory follow-up tooling from the formal analysis note §4 ([follow-up design](FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
+- [ ] Run the follow-up batches on the formal host and report them apart from the formal results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 
@@ -75,6 +77,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 ## Open Decisions
 
 - The [formal manifest](experiments/formal/manifest.json) records the finalized host, resource limits, timeout and seeds.
+- Follow-up `c-context` needs a decision on how matched random control conditions are constructed (count, positions, polarity, feasibility check) before they are implemented.
 
 ## Blockers
 

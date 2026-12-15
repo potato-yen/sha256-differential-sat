@@ -34,18 +34,22 @@ def word_difference(left, right, mask):
     return clauses
 
 
-def auxiliary_conditions(trace):
-    """Apply the approved Table 2 subset to one message."""
+def auxiliary_condition_atoms(trace):
+    """Apply the approved Table 2 subset to one message, one clause list per bit condition.
+
+    The 32 entries follow Table 2 order, which is also the flag order of
+    ``count_group_c_message`` in tests/cnf_trace_driver.c.
+    """
     state = trace["after_step"]
     w = trace["W"]
-    clauses = []
+    atoms = []
 
     def relate(left, right, indices, negate_left=False):
         for i in indices:
-            clauses.extend(equal(-left[i] if negate_left else left[i], right[i]))
+            atoms.append(equal(-left[i] if negate_left else left[i], right[i]))
 
     def require_one(word, indices):
-        clauses.extend((word[i],) for i in indices)
+        atoms.extend([(word[i],)] for i in indices)
 
     # Table 2 (PDF p. 7), Step 4: MAJ, IF and the two a-column equations.
     relate(state[3]["b"], state[3]["c"], (31,))
@@ -63,10 +67,40 @@ def auxiliary_conditions(trace):
     relate(w[8], trace["step8_h_plus_sigma1"], (6, 9, 18), negate_left=True)
     require_one(state[8]["e"], (31,))
     require_one(state[9]["e"], (31,))
-    return clauses
+    return atoms
 
 
-def encode_collision():
+def auxiliary_conditions(trace):
+    """Apply the approved Table 2 subset to one message."""
+    return [clause for atom in auxiliary_condition_atoms(trace) for clause in atom]
+
+
+def labelled_constraints(left, right):
+    """Return groups A, B and C as lists of ``(atom, clause)`` pairs.
+
+    Atoms are the smallest independently selectable constraints used by the
+    exploratory follow-up variants: ``W<t>`` (one Table 1 message word),
+    ``a<t>`` and ``e<t>`` (one post-step register word) and ``C<k>`` (Table 2
+    bit condition ``k`` on both messages). The clauses of one group appear in
+    exactly the order of the formal CNFs.
+    """
+    left_states, right_states = left["after_step"], right["after_step"]
+    group_a, group_b = [], []
+    for t, (w_mask, a_mask, e_mask) in enumerate(DIFFERENTIAL_PATH):
+        group_a.extend((f"W{t}", c) for c in word_difference(left["W"][t], right["W"][t], w_mask))
+        group_b.extend((f"a{t}", c) for c in word_difference(left_states[t]["a"], right_states[t]["a"], a_mask))
+        group_b.extend((f"e{t}", c) for c in word_difference(left_states[t]["e"], right_states[t]["e"], e_mask))
+    group_c = [
+        (f"C{k}", clause)
+        for trace in (left, right)
+        for k, atom in enumerate(auxiliary_condition_atoms(trace))
+        for clause in atom
+    ]
+    return group_a, group_b, group_c
+
+
+def encode_labelled_collision():
+    """Return the shared base CNF, mapping traces and the labelled groups A, B, C."""
     cnf = CNF()
     left, right = compress(cnf), compress(cnf)
     differences = tuple(
@@ -79,11 +113,10 @@ def encode_collision():
     left_states, right_states = left["after_step"], right["after_step"]
     for register in REGISTERS:
         cnf.clauses.extend(word_difference(left_states[-1][register], right_states[-1][register], 0))
+    return cnf, {"M1": left, "M2": right}, labelled_constraints(left, right)
 
-    group_a, group_b = [], []
-    for t, (w_mask, a_mask, e_mask) in enumerate(DIFFERENTIAL_PATH):
-        group_a.extend(word_difference(left["W"][t], right["W"][t], w_mask))
-        group_b.extend(word_difference(left_states[t]["a"], right_states[t]["a"], a_mask))
-        group_b.extend(word_difference(left_states[t]["e"], right_states[t]["e"], e_mask))
-    group_c = auxiliary_conditions(left) + auxiliary_conditions(right)
-    return cnf, {"M1": left, "M2": right}, (group_a, group_b, group_c)
+
+def encode_collision():
+    cnf, messages, labelled = encode_labelled_collision()
+    groups = tuple([clause for _atom, clause in group] for group in labelled)
+    return cnf, messages, groups

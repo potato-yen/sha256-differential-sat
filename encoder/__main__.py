@@ -15,12 +15,8 @@ def clause_body(clauses):
     return "".join(" ".join(map(str, clause)) + " 0\n" for clause in clauses).encode("ascii")
 
 
-def write_batch(output):
-    if output.exists() or output.is_symlink():
-        raise FileExistsError(f"output path already exists: {output}")
-
-    cnf, messages, groups = encode_collision()
-    base_body = clause_body(cnf.clauses)
+def build_mapping(cnf, messages, base_body):
+    """Serialize the variable mapping shared by every configuration and variant."""
     mapping = {
         "schema_version": 1,
         "encoding_version": 1,
@@ -33,7 +29,16 @@ def write_batch(output):
         "base_body_sha256": sha256(base_body).hexdigest(),
         "messages": messages,
     }
-    mapping_bytes = (json.dumps(mapping, indent=2, sort_keys=True) + "\n").encode("ascii")
+    return (json.dumps(mapping, indent=2, sort_keys=True) + "\n").encode("ascii")
+
+
+def write_batch(output):
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"output path already exists: {output}")
+
+    cnf, messages, groups = encode_collision()
+    base_body = clause_body(cnf.clauses)
+    mapping_bytes = build_mapping(cnf, messages, base_body)
     mapping_hash = sha256(mapping_bytes).hexdigest()
     group_bodies = [clause_body(group) for group in groups]
 

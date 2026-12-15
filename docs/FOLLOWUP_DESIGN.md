@@ -2,6 +2,8 @@
 
 本文件把正式結果引出的問題落實為可執行的批次。這些都是**探索性**實驗，與八組正式結果分開記錄和報告，不得合併計算。
 
+**這些實驗是選做的，不是期末報告的必要交付項目。** 期末報告以八組正式結果及其分析為主。後續批次若在報告完成前跑完，結果可放在附錄或後續研究一節；沒有跑完也不影響正式結論與報告進度。
+
 ## 背景：正式結果中的觀察
 
 以下數字都來自[正式報告](experiments/formal/report.md)與[碰撞封存](experiments/formal/collisions.jsonl)，偏離位置可用 [`scripts/followup.py`](../scripts/followup.py) 的 `pair_evidence` 由 C 參考實作重算。「偏離」指兩份訊息的 XOR 差分與 Sanadhya & Sarkar（2008）Table 1 不同，步驟從 0 開始。

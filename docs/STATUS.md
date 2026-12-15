@@ -62,7 +62,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Implement the exploratory follow-up tooling from the formal analysis note §4 ([follow-up design](FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
 - [x] Analyze the step-4 carries of all 400 formal collisions with Group A ([step-4 carry analysis](experiments/formal/step4_carry.md))
 - [x] Add matched random controls for Group C and the `c-random` plan: same form and words as each C condition, another bit index where all four known messages agree, five reproducible sets
-- [ ] Run the follow-up batches on the formal host and report them apart from the formal results
+- [ ] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 
@@ -80,6 +80,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 ## Open Decisions
 
 - The [formal manifest](experiments/formal/manifest.json) records the finalized host, resource limits, timeout and seeds.
+- The follow-up experiments in [FOLLOWUP_DESIGN.md](FOLLOWUP_DESIGN.md) are optional exploratory work. The final report is based on the eight formal configurations; follow-up results, if available in time, go to an appendix or a further-work section and do not block the report.
 
 ## Blockers
 

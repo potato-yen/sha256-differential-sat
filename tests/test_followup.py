@@ -19,6 +19,7 @@ from scripts.followup import (
     write_variant_batch,
 )
 from scripts.run_followup import main as run_followup_main
+from scripts.step4_carry import TABLE1_E4, TABLE1_W5, analyse, runs, sigma1, summary
 from scripts.summarize_followup import read_batch, report
 from scripts.w5_rule import archive_records
 
@@ -141,6 +142,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(counts, Counter({("full", True, True): 17, ("full", True, False): 11,
                                           ("e4_only", False, False): 72}))
         self.assertEqual(counterexamples, [])
+
+
+class Step4CarryTests(unittest.TestCase):
+    def test_helpers(self):
+        self.assertEqual(sigma1(TABLE1_E4), TABLE1_W5)
+        self.assertEqual(runs(0x200C0600), [(9, 2), (18, 2), (29, 1)])
+
+    def test_formal_archive_findings(self):
+        stats = summary(analyse(ROOT / "docs/experiments/formal/collisions.jsonl",
+                                {"100", "110"}, DRIVER))
+        self.assertEqual(sorted(stats), [("100", "e4_only"), ("100", "full"), ("110", "full")])
+        for key, s in stats.items():
+            n = s["n"]
+            self.assertEqual((s["zero_d3_h3"], s["signed_e4"], s["step5_2_31"]), (n, n, n), key)
+        deviating, full = stats["100", "e4_only"], stats["100", "full"]
+        self.assertEqual((deviating["n"], deviating["table1_xor"], deviating["xor_patterns"]), (72, 0, 20))
+        self.assertEqual((full["n"], full["table1_xor"], full["sigma_table1"]), (28, 28, 28))
+        self.assertEqual(deviating["mechanism"], Counter(xor=46, sign=26))
+        self.assertEqual(full["bit30"], Counter({"pass": 17, "sign": 11}))
+        self.assertEqual(stats["110", "full"]["mechanism"], Counter({"pass": 100}))
 
 
 class RunnerTests(unittest.TestCase):

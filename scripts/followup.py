@@ -56,6 +56,14 @@ E4_COPIES = frozenset({("e", 4), ("f", 5), ("g", 6), ("h", 7)})
 FORMAL_SEEDS = range(101, 201)
 DEFAULT_SEEDS = tuple(range(201, 301))
 
+C_BACKGROUNDS = ("none", "A", "B", "A+B")
+C_SUBSETS = ("Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9+Cs10", "C")
+
+
+def _on(background, subset):
+    return subset if background == "none" else f"{background}+{subset}"
+
+
 PLANS = {
     # Note §4, step 1: does the eight-index W5 rule separate full-path from
     # e4-deviating collisions on seeds that played no part in choosing it?
@@ -76,18 +84,20 @@ PLANS = {
         rule_variants=("A+B",),
         disjoint_from=(),
     ),
-    # Note §4, step 3: does the effect of the same Table 2 step depend on A?
+    # Note §4, step 3: does the effect of the same Table 2 step depend on A and B?
+    # Backgrounds none, A, B and A+B cover the formal contrasts 000->001,
+    # 100->101, 010->011 and 110->111 one Table 2 step at a time.
     "c-context": dict(
-        variants=(
-            "none", "Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9+Cs10", "C",
-            "A", "A+Cs4", "A+Cs5", "A+Cs6", "A+Cs7", "A+Cs8", "A+Cs9+Cs10", "A+C",
+        variants=tuple(
+            variant
+            for background in C_BACKGROUNDS
+            for variant in (background, *(_on(background, s) for s in C_SUBSETS))
         ),
         contrasts=tuple(
-            pair
-            for subset in ("Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9+Cs10", "C")
-            for pair in (("none", subset), ("A", f"A+{subset}"))
+            (background, _on(background, subset))
+            for background in C_BACKGROUNDS for subset in C_SUBSETS
         ),
-        rule_variants=("A", "A+Cs4", "A+Cs6", "A+Cs7", "A+Cs8", "A+Cs9+Cs10"),
+        rule_variants=("A", *(f"A+{s}" for s in C_SUBSETS if "Cs5" not in s and s != "C")),
         disjoint_from=(),
     ),
 }

@@ -60,6 +60,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Add the GitHub Pages build and deployment workflow. Live publication remains unverified.
 - [ ] Collect and analyze experimental results
 - [x] Implement the exploratory follow-up tooling from the formal analysis note §4 ([follow-up design](FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
+- [x] Analyze the step-4 carries of all 400 formal collisions with Group A ([step-4 carry analysis](experiments/formal/step4_carry.md))
 - [ ] Run the follow-up batches on the formal host and report them apart from the formal results
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
@@ -72,6 +73,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - Both known collision pairs satisfy the selected 32 Group C conditions on each message, in addition to A and B. Kissat 4.0.4 returned SAT for both input-fixed pairs in all eight configurations. Decoded witnesses and internal traces matched the C reference.
 - Group C uses the unambiguous Table 2 bit conditions shared by all four known messages. The [Table 2 and §6.1 audit](validation/table2_auxiliary_conditions.md) records failed original conditions, unresolved ambiguities, and alternative interpretations, including the six §6.1 W4 free-bit heuristics that remain diagnostic only.
 - Independently verified the published 38-step semi-free-start collision from Alamgir et al. (2024). The [validation report](validation/alamgir2024.md) documents a word-boundary issue in the printed chaining value and summarizes the published success counts.
+- Post hoc, in all 400 formal collisions with Group A, δe4 has the signed form ±2⁹ ± 2¹⁸ ± 2²⁹ (optionally + 2³¹). The 72 configuration `100` collisions that deviate only at Δe4 and its copies extend carry runs from bits 9, 18 and 29, and step 5 absorbs the difference modularly: δ(Σ1(e4) ⊞ Ch ⊞ W5) = 2³¹ in every sample.
 - With unfixed message inputs under configuration `111`, Kissat 4.0.4 finds distinct 512-bit message pairs within seconds that decode cleanly through `mapping.json` and pass independent C verification for 18-step standard-IV working/output collision, full Table 1 conformity, and all 64 Group C bit conditions.
 
 ## Open Decisions

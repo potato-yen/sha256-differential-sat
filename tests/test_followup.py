@@ -24,7 +24,7 @@ from scripts.followup import (
 )
 from scripts.run_followup import main as run_followup_main
 from scripts.step4_carry import TABLE1_E4, TABLE1_W5, analyse, runs, sigma1, summary
-from scripts.summarize_followup import read_batch, report
+from scripts.summarize_followup import control_section, read_batch, report
 from scripts.w5_rule import archive_records
 from test_cnf import pin_block, propagate
 
@@ -226,6 +226,14 @@ class ControlTests(unittest.TestCase):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_control_ties(self):
+        names = ["C", "R0", "R1", "R2", "R3", "R4"]
+        manifest = {"seeds": [201], "control_groups": {"none": names}}
+        runs = {(name, 201): {"success": False, "par2": 600} for name in names}
+        self.assertIn("1 of 6 (6 tied)", control_section(manifest, runs))
+        runs["R0", 201] = {"success": True, "par2": 10}
+        self.assertIn("2 of 6 (5 tied)", control_section(manifest, runs))
+
     def test_holdout_guard_and_end_to_end_report(self):
         raw = subprocess.check_output([DRIVER, "--pairs"], text=True).splitlines()
         left, right = bytes.fromhex(raw[0]), bytes.fromhex(raw[1])
@@ -251,6 +259,7 @@ class RunnerTests(unittest.TestCase):
                 "if '--version' in sys.argv:\n"
                 "    print('4.0.4'); raise SystemExit(0)\n"
                 "seed = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--seed='))\n"
+                "if seed == '299': print('s UNSATISFIABLE'); raise SystemExit(20)\n"
                 "if seed == '201' or sys.argv[-1].endswith('/A+B.cnf'):\n"
                 f"    sys.stdout.write(pathlib.Path({str(witness)!r}).read_text()); raise SystemExit(10)\n"
                 "print('s UNKNOWN'); print('c conflicts: 3'); raise SystemExit(0)\n")
@@ -284,6 +293,26 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("| `A+B` | 54 | 2 / 0 / 0 / 0 | 2/2 |", text)
             self.assertIn("| `B` → `A+B` | +50.0 |", text)
             self.assertIn("| full Table 1 | 2 | 2 | 2 |", text)
+            self.assertIn("Seeds 201–202 (2)", text)
+
+            for field in ("phase", "plan", "workers", "nvars", "nclauses"):
+                with self.subTest(field=field):
+                    altered = base / "altered.csv"
+                    with altered.open("w", newline="") as stream:
+                        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+                        writer.writeheader()
+                        writer.writerow({**rows[0], field: "mismatch"})
+                        writer.writerows(rows[1:])
+                    with self.assertRaisesRegex(ValueError, field):
+                        read_batch(out / "manifest.json", altered)
+
+            other = base / "unsat"
+            args = [str(other), "--plan", "w5-holdout", "--seeds", "201", "205", "299", *common]
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(run_followup_main(args), 1)
+            text = report(*read_batch(other / "manifest.json", other / "runs.csv"))
+            self.assertIn("Seeds 201, 205, 299 (3)", text)
+            self.assertIn("1 / 1 / 1 / 0", text)
 
 
 if __name__ == "__main__":

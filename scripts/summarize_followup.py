@@ -44,6 +44,11 @@ def read_batch(manifest_path, runs_path):
             raise ValueError(f"duplicate run {key}")
         if row["variant"] not in variants or key[1] not in seeds:
             raise ValueError(f"run {key} is not in the manifest")
+        for field in ("phase", "plan", "workers", "nvars"):
+            if row[field] != str(manifest[field]):
+                raise ValueError(f"run {key} has a different {field} than the manifest")
+        if row["nclauses"] != str(manifest["nclauses"][row["variant"]]):
+            raise ValueError(f"run {key} has a different nclauses than the manifest")
         if row["status"] not in STATUSES:
             raise ValueError(f"run {key} has status {row['status']!r}: resolve errors before reporting")
         if row["status"] == "SAT" and (row["verified"] != "yes" or row["variant_match"] != "yes"):
@@ -141,9 +146,13 @@ def control_section(manifest, runs):
         c, controls = names[0], names[1:]
         values = sorted(par2[n] for n in controls)
         rank = 1 + sum(par2[n] < par2[c] for n in controls)
+        tied = sum(par2[n] == par2[c] for n in names)
+        rank_label = f"{rank} of {len(names)}"
+        if tied > 1:
+            rank_label += f" ({tied} tied)"
         lines.append(
             f"| `{background}` | {par2[c]:.3f} | {values[0]:.3f} / {median(values):.3f} / {values[-1]:.3f} "
-            f"| {rank} of {len(names)} | {wins[c]}/{len(seeds)} "
+            f"| {rank_label} | {wins[c]}/{len(seeds)} "
             f"| {min(wins[n] for n in controls)}/{len(seeds)} / {max(wins[n] for n in controls)}/{len(seeds)} |")
     return "\n".join(lines)
 
@@ -162,9 +171,13 @@ def rule_section(manifest, runs):
 
 def report(manifest, runs, timeout):
     env = manifest["environment"]
+    seeds = manifest["seeds"]
+    seed_label = ", ".join(map(str, seeds))
+    if len(seeds) > 1 and all(b == a + 1 for a, b in zip(seeds, seeds[1:])):
+        seed_label = f"{seeds[0]}–{seeds[-1]}"
     sections = [
         f"# Follow-up batch `{manifest['plan']}` (exploratory)",
-        f"Source: {manifest['source']}. Seeds {manifest['seeds'][0]}–{manifest['seeds'][-1]} "
+        f"Source: {manifest['source']}. Seeds {seed_label} "
         f"({len(manifest['seeds'])}), timeout {manifest['timeout_seconds']} s, {manifest['workers']} workers, "
         f"Kissat {manifest['solver_version']} options {manifest['solver_options'] or 'none'}, "
         f"{env['cpu']}, {env['os']}, git {manifest['git_revision']}. "

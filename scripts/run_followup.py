@@ -223,7 +223,7 @@ def run_batch(args):
     unsat = sum(row.get("status") == "UNSAT" for row in results.values())
     note = f", {unsat} UNSAT (every variant has known witnesses: check setup!)" if unsat else ""
     print(f"{len(results)}/{len(jobs)} results, {bad} errors{note}; CSV at {args.output / 'runs.csv'}")
-    return 130 if interrupted else int(bad > 0)
+    return 130 if interrupted else int(bad > 0 or unsat > 0)
 
 
 def build_parser():

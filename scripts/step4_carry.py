@@ -1,6 +1,6 @@
 """Reconstruct the step-4 modular addition of archived collisions and its carries.
 
-Question from docs/notes/formal-differential-analysis.md §3: in formal configuration
+Question from docs/FOLLOWUP_DESIGN.md (background, item 5): in formal configuration
 100, 72 collisions differ from Table 1 only at Δe4 and its register copies, yet every
 newly computed Δa and Δe from step 5 on matches. Why can Δe4 change?
 

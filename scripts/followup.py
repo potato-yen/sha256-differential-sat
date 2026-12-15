@@ -1,6 +1,6 @@
 """Exploratory follow-up variants of the A/B/C constraints and their independent checks.
 
-The follow-up experiments proposed in docs/notes/formal-differential-analysis.md §4
+The follow-up experiments of docs/FOLLOWUP_DESIGN.md
 select *subsets* of the formal A, B and C clauses. Every variant therefore keeps the
 formal base CNF, the formal ``mapping.json`` and the clause order of the formal
 groups; only the appended constraint clauses differ. Results are exploratory and

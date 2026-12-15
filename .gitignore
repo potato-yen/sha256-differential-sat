@@ -2,4 +2,6 @@
 /build/
 __pycache__/
 docs/superpowers/
+# Personal local notes, not part of the research record.
+docs/notes/
 /dashboard/public/data/

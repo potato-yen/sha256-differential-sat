@@ -1,6 +1,6 @@
 """Run resumable exploratory follow-up batches over A/B/C constraint variants.
 
-Plans come from docs/notes/formal-differential-analysis.md §4 and are defined in
+Plans are described in docs/FOLLOWUP_DESIGN.md and defined in
 scripts/followup.py. Each batch writes its own manifest, CNFs, per-run logs and
 runs.csv, and is reported apart from the formal eight-configuration results.
 The solver invocation, timeout handling, witness decoding and resume rules are
@@ -144,7 +144,7 @@ def run_batch(args):
     manifest = dict(
         phase="followup",
         plan=args.plan,
-        source="docs/notes/formal-differential-analysis.md §4",
+        source="docs/FOLLOWUP_DESIGN.md",
         variants={name: ordered_atoms(parse_variant(name)) for name in variants},
         contrasts=[list(pair) for pair in plan["contrasts"] if set(pair) <= set(variants)],
         rule_variants=[name for name in plan["rule_variants"] if name in variants],

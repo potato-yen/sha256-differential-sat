@@ -176,7 +176,8 @@ def report(manifest, runs, timeout):
     if manifest["contrasts"]:
         sections.append("## Paired contrasts\n\n" + contrast_table(manifest, runs, timeout)
                         + f"\n\nPercentile bootstrap over seeds (seed {BOOTSTRAP_SEED}, {RESAMPLES} "
-                        "resamples), post hoc, no multiple-comparison correction.")
+                        "resamples), post hoc, no multiple-comparison correction: the intervals describe "
+                        "seed variation on one CNF instance and are not evidence of significance.")
     if manifest.get("control_groups"):
         sections.append("## C versus matched random controls\n\n" + control_section(manifest, runs)
                         + "\n\nEach control set keeps the form and words of every C condition at another "

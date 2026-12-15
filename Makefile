@@ -67,6 +67,7 @@ test-hashlib: $(HASH_DRIVER)
 
 test-cnf: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_cnf.py
+	$(PYTHON) -m unittest discover -s tests -p test_formal_cnf_integrity.py
 
 test-cnf-kissat: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_KISSAT="$(KISSAT)" $(PYTHON) -m unittest discover -s tests -p test_cnf.py
@@ -89,7 +90,7 @@ help:
 	@echo "  test          Run C, hashlib, CNF, and experiment analysis tests"
 	@echo "  test-c        Run C unit, literature-collision, and auxiliary diagnostics"
 	@echo "  test-hashlib  Cross-check against Python hashlib"
-	@echo "  test-cnf      Verify CNF generation and known witnesses without a solver"
+	@echo "  test-cnf      Verify CNF generation, published CNF hashes and known witnesses without a solver"
 	@echo "  test-cnf-kissat  Verify fixed-input CNFs with Kissat (set KISSAT as needed)"
 	@echo "  test-experiment-analysis  Verify fixed-input checks and experiment summaries"
 	@echo "  clean         Remove $(BUILD_DIR)/"

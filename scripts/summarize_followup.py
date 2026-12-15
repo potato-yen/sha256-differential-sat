@@ -127,6 +127,27 @@ def contrast_table(manifest, runs, timeout):
     return "\n".join(lines)
 
 
+def control_section(manifest, runs):
+    """Rank C among its matched random controls, per background, by mean PAR2 and success."""
+    lines = [
+        "| Background | C mean PAR2 (s) | Controls mean PAR2 (s): min / median / max | C rank (1 = fastest) "
+        "| C success | Controls success: min / max |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    seeds = manifest["seeds"]
+    for background, names in manifest["control_groups"].items():
+        par2 = {n: mean(runs[n, s]["par2"] for s in seeds) for n in names}
+        wins = {n: sum(runs[n, s]["success"] for s in seeds) for n in names}
+        c, controls = names[0], names[1:]
+        values = sorted(par2[n] for n in controls)
+        rank = 1 + sum(par2[n] < par2[c] for n in controls)
+        lines.append(
+            f"| `{background}` | {par2[c]:.3f} | {values[0]:.3f} / {median(values):.3f} / {values[-1]:.3f} "
+            f"| {rank} of {len(names)} | {wins[c]}/{len(seeds)} "
+            f"| {min(wins[n] for n in controls)}/{len(seeds)} / {max(wins[n] for n in controls)}/{len(seeds)} |")
+    return "\n".join(lines)
+
+
 def rule_section(manifest, runs):
     parts = []
     for name in manifest["rule_variants"]:
@@ -156,6 +177,11 @@ def report(manifest, runs, timeout):
         sections.append("## Paired contrasts\n\n" + contrast_table(manifest, runs, timeout)
                         + f"\n\nPercentile bootstrap over seeds (seed {BOOTSTRAP_SEED}, {RESAMPLES} "
                         "resamples), post hoc, no multiple-comparison correction.")
+    if manifest.get("control_groups"):
+        sections.append("## C versus matched random controls\n\n" + control_section(manifest, runs)
+                        + "\n\nEach control set keeps the form and words of every C condition at another "
+                        "bit index where the four known messages agree (encoder/controls.py). With few "
+                        "control sets the rank is descriptive, not a test.")
     sections.append("## Table 1 deviations among successes\n\n" + deviation_table(manifest, runs)
                     + f"\n\nCells are Δ<register><step> over {STEPS} zero-based steps; ΔW pattern counts "
                     "compare the full ΔW0..ΔW17 vector.")

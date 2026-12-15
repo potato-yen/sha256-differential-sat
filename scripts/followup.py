@@ -19,6 +19,8 @@ Token                 Selected clauses (Table 1 / Table 2 of Sanadhya & Sarkar)
 ``a<t>`` / ``e<t>``   one post-step register difference, t = 0..17
 ``Cs<step>``          the Table 2 conditions listed under that step, 4..10
 ``C<k>``              Table 2 bit condition ``k`` (0..31, C-driver flag order)
+``R<j>``              matched random control set ``j`` for C (encoder/controls.py)
+``R<j>.<k>``          its condition replacing C condition ``k``
 ====================  =========================================================
 """
 
@@ -32,13 +34,17 @@ from tempfile import TemporaryDirectory
 
 from encoder.__main__ import build_mapping, clause_body
 from encoder.collision import encode_labelled_collision
+from encoder.controls import CONTROLS_PATH, load_control_sets, resolve
 
 STEPS = 18
 COLUMNS = "Wabcdefgh"
+# Empty only while scripts/make_random_controls.py creates the file for the first time.
+CONTROL_SETS = load_control_sets() if CONTROLS_PATH.exists() else []
 ATOMS = (
     tuple(f"W{t}" for t in range(STEPS))
     + tuple(f"{r}{t}" for t in range(STEPS) for r in "ae")
     + tuple(f"C{k}" for k in range(32))
+    + tuple(f"R{j}.{k}" for j in range(len(CONTROL_SETS)) for k in range(32))
 )
 # Table 2 step -> indices into the 32 approved conditions (count_group_c_message order).
 C_STEPS = {
@@ -103,6 +109,26 @@ PLANS = {
 }
 
 
+CONTROLS = tuple(f"R{j}" for j in range(len(CONTROL_SETS)))
+PLANS["c-random"] = dict(
+    # Is the effect of C specific to the Table 2 conditions, or would any 32
+    # witness-compatible conditions of the same form on the same words do the same?
+    variants=tuple(
+        variant
+        for background in C_BACKGROUNDS
+        for variant in (background, *(_on(background, x) for x in ("C", *CONTROLS)))
+    ),
+    contrasts=tuple(
+        (background, _on(background, x))
+        for background in C_BACKGROUNDS for x in ("C", *CONTROLS)
+    ),
+    rule_variants=("A", *(f"A+{x}" for x in CONTROLS)),
+    disjoint_from=(),
+    control_groups={background: [_on(background, x) for x in ("C", *CONTROLS)]
+                    for background in C_BACKGROUNDS},
+)
+
+
 def parse_variant(name):
     """Return the frozenset of atoms selected by a variant name."""
     if not isinstance(name, str) or not name:
@@ -119,6 +145,8 @@ def parse_variant(name):
             selected = [f"C{k}" for k in range(32)]
         elif token in ("Ba", "Be"):
             selected = [f"{token[1]}{t}" for t in range(STEPS)]
+        elif (match := re.fullmatch(r"R(\d+)", token)) and int(match[1]) < len(CONTROL_SETS):
+            selected = [f"{token}.{k}" for k in range(32)]
         elif (match := re.fullmatch(r"Cs(\d+)", token)) and int(match[1]) in C_STEPS:
             selected = [f"C{k}" for k in C_STEPS[int(match[1])]]
         elif token in ATOMS:
@@ -226,6 +254,41 @@ def table1(driver):
     return rows
 
 
+def _rotr(x, n):
+    return ((x >> n) | (x << (32 - n))) & 0xFFFFFFFF
+
+
+def message_values(driver, block):
+    """One message's words from the C trace, shaped like a mapping.json message trace.
+
+    W and the post-step registers come from the C reference. Sigma0/Sigma1 of step t
+    (of the pre-step a and e) and the step-8 partial sum are evaluated here from
+    those C values, matching the observation points of docs/cnf_encoding_spec.md.
+    """
+    lines = subprocess.check_output([driver], input=block, timeout=10).decode().splitlines()
+    schedule = [int(x, 16) for x in lines[0].split()]
+    rows = [dict(zip("abcdefgh", (int(x, 16) for x in lines[i].split()))) for i in range(1, STEPS + 2)]
+    initial, states = rows[0], rows[1:]
+    before = [initial, *states[:-1]]
+    big0 = lambda x: _rotr(x, 2) ^ _rotr(x, 13) ^ _rotr(x, 22)  # noqa: E731
+    big1 = lambda x: _rotr(x, 6) ^ _rotr(x, 11) ^ _rotr(x, 25)  # noqa: E731
+    return dict(
+        W=schedule, after_step=states,
+        Sigma0=[big0(s["a"]) for s in before], Sigma1=[big1(s["e"]) for s in before],
+        step8_h_plus_sigma1=(before[8]["h"] + big1(before[8]["e"])) & 0xFFFFFFFF,
+    )
+
+
+def condition_holds(values, condition):
+    """Evaluate one single-bit condition record (encoder/controls.py) on message values."""
+    bit = condition["bit"]
+    if condition["kind"] == "unit":
+        return (resolve(values, condition["word"]) >> bit) & 1 == condition["value"]
+    left = (resolve(values, condition["left"]) >> bit) & 1
+    right = (resolve(values, condition["right"]) >> bit) & 1
+    return (left != right) == condition["negate"]
+
+
 def pair_evidence(driver, left, right, reference):
     """Recompute both traces in C and compare every Table 1 cell and C condition."""
     verdict = json.loads(subprocess.check_output([driver, "--verify-pair"], input=left + right, timeout=10))
@@ -244,7 +307,11 @@ def pair_evidence(driver, left, right, reference):
     deviations = [(COLUMNS[j], t) for t in range(STEPS) for j in range(9) if xor[t][j] != reference[t][j]]
     if 162 - len(deviations) != verdict["table1_words"]:
         raise ValueError("Table 1 count differs from the C pair verification")
-    return dict(verdict=verdict, xor=xor, deviations=deviations, flags=flags)
+    values = [message_values(driver, block) for block in (left, right)]
+    for v, trace in zip(values, traces):
+        if [v["W"][t] for t in range(STEPS)] != [row[0] for row in trace]:
+            raise ValueError("C trace calls disagree")
+    return dict(verdict=verdict, xor=xor, deviations=deviations, flags=flags, values=values)
 
 
 def violated_atoms(evidence, atoms):
@@ -256,6 +323,10 @@ def violated_atoms(evidence, atoms):
         if atom[0] == "C":
             k = int(atom[1:])
             if not all(flags[k] == "1" for flags in evidence["flags"]):
+                violated.append(atom)
+        elif atom[0] == "R":
+            j, k = map(int, atom[1:].split("."))
+            if not all(condition_holds(v, CONTROL_SETS[j][k]) for v in evidence["values"]):
                 violated.append(atom)
         elif (column[atom[0]], int(atom[1:])) in bad:
             violated.append(atom)

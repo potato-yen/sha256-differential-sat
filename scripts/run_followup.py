@@ -148,6 +148,8 @@ def run_batch(args):
         variants={name: ordered_atoms(parse_variant(name)) for name in variants},
         contrasts=[list(pair) for pair in plan["contrasts"] if set(pair) <= set(variants)],
         rule_variants=[name for name in plan["rule_variants"] if name in variants],
+        control_groups={bg: names for bg, names in plan.get("control_groups", {}).items()
+                        if set(names) <= set(variants)},
         seeds=seeds,
         timeout_seconds=int(args.timeout) if args.timeout.is_integer() else args.timeout,
         workers=args.jobs,

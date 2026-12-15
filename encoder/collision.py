@@ -2,6 +2,7 @@
 
 from .cnf import CNF, equal
 from .compression import REGISTERS, compress
+from .controls import labelled_controls
 
 # Sanadhya & Sarkar (2008), Table 1 (PDF p. 6), in zero-based step order.
 # Columns are XOR masks for W (A) and the post-step registers a and e (B).
@@ -100,7 +101,11 @@ def labelled_constraints(left, right):
 
 
 def encode_labelled_collision():
-    """Return the shared base CNF, mapping traces and the labelled groups A, B, C."""
+    """Return the base CNF, mapping traces and labelled groups A, B, C and the C controls.
+
+    The fourth group holds the matched random controls of encoder/controls.py. The
+    formal configurations never use it.
+    """
     cnf = CNF()
     left, right = compress(cnf), compress(cnf)
     differences = tuple(
@@ -113,10 +118,11 @@ def encode_labelled_collision():
     left_states, right_states = left["after_step"], right["after_step"]
     for register in REGISTERS:
         cnf.clauses.extend(word_difference(left_states[-1][register], right_states[-1][register], 0))
-    return cnf, {"M1": left, "M2": right}, labelled_constraints(left, right)
+    groups = (*labelled_constraints(left, right), labelled_controls(left, right))
+    return cnf, {"M1": left, "M2": right}, groups
 
 
 def encode_collision():
     cnf, messages, labelled = encode_labelled_collision()
-    groups = tuple([clause for _atom, clause in group] for group in labelled)
+    groups = tuple([clause for _atom, clause in group] for group in labelled[:3])
     return cnf, messages, groups

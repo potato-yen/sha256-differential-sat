@@ -13,7 +13,11 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from encoder.__main__ import write_batch
+from encoder.collision import auxiliary_condition_atoms, encode_labelled_collision
+from encoder.controls import CONTROLS_PATH, ORIGINAL_GROUPS, condition_clauses, original_conditions
+from scripts.make_random_controls import build as build_controls, render as render_controls
 from scripts.followup import (
+    CONTROL_SETS, condition_holds, message_values,
     ATOMS, C_STEPS, E4_COPIES, PLANS, W5_CONDITION, pair_evidence, parse_variant, path_class,
     rule_passes, table1, validate_variants, verify_variant_batch, violated_atoms, w5_table,
     write_variant_batch,
@@ -22,6 +26,7 @@ from scripts.run_followup import main as run_followup_main
 from scripts.step4_carry import TABLE1_E4, TABLE1_W5, analyse, runs, sigma1, summary
 from scripts.summarize_followup import read_batch, report
 from scripts.w5_rule import archive_records
+from test_cnf import pin_block, propagate
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = os.environ.get("CNF_TRACE_DRIVER", "build/cnf_trace_driver")
@@ -48,8 +53,10 @@ class VariantGrammarTests(unittest.TestCase):
         self.assertEqual(parse_variant("Cs5"), {f"C{k}" for k in range(8, 22)})
         self.assertEqual(set().union(*(parse_variant(f"Cs{s}") for s in C_STEPS)), parse_variant("C"))
         self.assertEqual(sum(len(r) for r in C_STEPS.values()), 32)
-        self.assertEqual(len(ATOMS), 18 + 36 + 32)
-        for bad in ("", "D", "W18", "Cs3", "A+W4", "B+Ba", "C32", "A+"):
+        self.assertEqual(len(ATOMS), 18 + 36 + 32 + 5 * 32)
+        self.assertEqual(parse_variant("R2"), {f"R2.{k}" for k in range(32)})
+        self.assertEqual(len(parse_variant("A+B+R0")), 18 + 36 + 32)
+        for bad in ("", "D", "W18", "Cs3", "A+W4", "B+Ba", "C32", "A+", "R5", "R0+R0.3"):
             with self.assertRaises(ValueError, msg=bad):
                 parse_variant(bad)
         with self.assertRaises(ValueError):
@@ -162,6 +169,60 @@ class Step4CarryTests(unittest.TestCase):
         self.assertEqual(deviating["mechanism"], Counter(xor=46, sign=26))
         self.assertEqual(full["bit30"], Counter({"pass": 17, "sign": 11}))
         self.assertEqual(stats["110", "full"]["mechanism"], Counter({"pass": 100}))
+
+
+class ControlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cnf, cls.messages, cls.groups = encode_labelled_collision()
+        raw = subprocess.check_output([DRIVER, "--pairs"], text=True).splitlines()
+        cls.blocks = [bytes.fromhex(line) for line in raw]
+
+    def test_committed_sets_are_reproducible(self):
+        self.assertEqual(CONTROLS_PATH.read_text(encoding="utf-8"), render_controls(build_controls(DRIVER)))
+        self.assertEqual(len(CONTROL_SETS), 5)
+
+    def test_original_records_match_the_encoder(self):
+        for trace in self.messages.values():
+            self.assertEqual([condition_clauses(trace, c) for c in original_conditions()],
+                             auxiliary_condition_atoms(trace))
+
+    def test_controls_are_matched_and_distinct(self):
+        originals = original_conditions()
+        for controls in CONTROL_SETS:
+            self.assertEqual(len(controls), 32)
+            for original, control in zip(originals, controls):
+                group = next(g for g in ORIGINAL_GROUPS if original["bit"] in g["bits"]
+                             and all(g.get(k) == original.get(k) for k in ("kind", "left", "right", "word")))
+                for key in ("kind", "left", "right", "word"):
+                    self.assertEqual(control.get(key), original.get(key))
+                self.assertNotIn(control["bit"], group["bits"])
+            keys = [(c["kind"], c.get("left"), c.get("right"), c.get("word"), c["bit"]) for c in controls]
+            self.assertEqual(len(set(keys)), 32)
+        self.assertNotEqual(CONTROL_SETS[0], CONTROL_SETS[1])
+
+    def test_literature_pairs_satisfy_control_clauses_in_cnf(self):
+        control_clauses = [clause for _atom, clause in self.groups[3]]
+        self.assertEqual(len({atom for atom, _ in self.groups[3]}), 5 * 32)
+        clauses = self.cnf.clauses + [c for group in self.groups[:3] for _a, c in group] + control_clauses
+        for left, right in zip(self.blocks[::2], self.blocks[1::2]):
+            pins = pin_block(self.messages["M1"], left) | pin_block(self.messages["M2"], right)
+            propagate(clauses, pins)  # raises if any clause is violated
+
+    def test_evaluator_matches_c_flags_on_formal_collisions(self):
+        checked = failing = 0
+        for line in (ROOT / "docs/experiments/formal/collisions.jsonl").read_text().splitlines()[:150]:
+            row = json.loads(line)
+            for message in (row["m1_hex"], row["m2_hex"]):
+                block = bytes.fromhex(message)
+                flags = subprocess.check_output([DRIVER, "--dashboard"], input=block).decode().splitlines()[21]
+                values = message_values(DRIVER, block)
+                mine = "".join("1" if condition_holds(values, c) else "0" for c in original_conditions())
+                self.assertEqual(mine, flags)
+                checked += 1
+                failing += flags.count("0")
+        self.assertGreater(failing, 0)
+        self.assertEqual(checked, 300)
 
 
 class RunnerTests(unittest.TestCase):

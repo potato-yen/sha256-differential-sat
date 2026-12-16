@@ -625,8 +625,7 @@ function W5({ batch, steps }: { batch: FollowupBatch; steps: number[] }) {
         </p>
       </Panel>
       <Deviations chart={{ batch }} names={batch.variant_order} />
-      <Runtime chart={{ batch }} names={batch.variant_order} />
-      <Conflicts chart={{ batch }} names={batch.variant_order} />
+      <Measurements chart={{ batch }} names={batch.variant_order} />
       <GroupCConformity
         chart={{ batch }}
         names={batch.variant_order}
@@ -719,10 +718,35 @@ function successSeconds(variant: Variant, seeds: number[]) {
     .sort((a, b) => a - b);
 }
 
-function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
-  const { t } = useApp();
+/** Runtime and conflict views of one variant set, sharing a single scale control. */
+function Measurements({
+  chart,
+  names,
+}: {
+  chart: ChartContext;
+  names: string[];
+}) {
   // Variants of one batch span orders of magnitude, so start on the log scale.
   const [log, scale] = useState(true);
+  return (
+    <div className="followup-group">
+      <Scale log={log} set={scale} />
+      <Runtime chart={chart} names={names} log={log} />
+      <Conflicts chart={chart} names={names} log={log} />
+    </div>
+  );
+}
+
+function Runtime({
+  chart,
+  names,
+  log,
+}: {
+  chart: ChartContext;
+  names: string[];
+  log: boolean;
+}) {
+  const { t } = useApp();
   const { batch } = chart;
   const { seeds, timeout_seconds } = batch.meta;
   const series = names.map((name) => ({
@@ -748,89 +772,94 @@ function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
     );
   const fastest = Math.min(...times);
   return (
-    <div className="followup-group">
-      <Scale log={log} set={scale} />
-      <div className="grid">
-        <Chart
-          title={spread}
-          note={
-            t(
-              "Min · Q1 · median · Q3 · max, inclusive quantiles. Timed-out runs are left out.",
-              "最小值、Q1、中位數、Q3、最大值，含端點分位數。不含逾時試次。",
-            ) +
-            (log ? " log₁₀" : "") +
-            " n = " +
-            counts
-          }
-          exportMeta={exportMeta(chart)}
-          data={series}
-          min={Math.max(430, names.length * 100)}
-          height={290}
-          option={{
-            xAxis: cat(names),
-            yAxis: axis("s", log),
-            series: [
-              {
-                type: "boxplot",
-                data: series.map(({ seconds }, i) => ({
-                  value: box(seconds),
-                  itemStyle: {
-                    color: variantColor(i),
-                    borderColor: variantColor(i),
-                  },
-                })),
-              },
-            ],
-          }}
-        />
-        <Chart
-          title={reached}
-          note={
-            t(
-              "Share of the seeds with a verified collision by each elapsed second, over the whole time limit.",
-              "在時限內各經過秒數前已取得驗證碰撞的種子佔比。",
-            ) +
-            " n = " +
-            seeds.length +
-            " · " +
-            timeout_seconds +
-            " s" +
-            (log ? " · log₁₀" : "")
-          }
-          exportMeta={exportMeta(chart)}
-          data={series}
-          min={430}
-          height={290}
-          option={{
-            grid: { top: 48 },
-            legend: { type: "scroll" },
-            xAxis: {
-              ...axis("s", log),
-              min: log ? undefined : 0,
-              max: timeout_seconds,
+    <div className="grid">
+      <Chart
+        title={spread}
+        note={
+          t(
+            "Min · Q1 · median · Q3 · max, inclusive quantiles. Timed-out runs are left out.",
+            "最小值、Q1、中位數、Q3、最大值，含端點分位數。不含逾時試次。",
+          ) +
+          (log ? " log₁₀" : "") +
+          " n = " +
+          counts
+        }
+        exportMeta={exportMeta(chart)}
+        data={series}
+        min={Math.max(430, names.length * 100)}
+        height={290}
+        option={{
+          xAxis: cat(names),
+          yAxis: axis("s", log),
+          series: [
+            {
+              type: "boxplot",
+              data: series.map(({ seconds }, i) => ({
+                value: box(seconds),
+                itemStyle: {
+                  color: variantColor(i),
+                  borderColor: variantColor(i),
+                },
+              })),
             },
-            yAxis: { ...axis("%"), min: 0, max: 100 },
-            tooltip: { trigger: "axis" },
-            series: series.map(({ name, seconds }, i) => ({
-              name,
-              type: "line",
-              color: variantColor(i),
-              step: "end",
-              showSymbol: false,
-              data: [
-                [log ? fastest : 0, 0],
-                ...seconds.map((x, k) => [x, (100 * (k + 1)) / seeds.length]),
-                [timeout_seconds, (100 * seconds.length) / seeds.length],
-              ],
-            })),
-          }}
-        />
-      </div>
+          ],
+        }}
+      />
+      <Chart
+        title={reached}
+        note={
+          t(
+            "Share of the seeds with a verified collision by each elapsed second, over the whole time limit.",
+            "在時限內各經過秒數前已取得驗證碰撞的種子佔比。",
+          ) +
+          " n = " +
+          seeds.length +
+          " · " +
+          timeout_seconds +
+          " s" +
+          (log ? " · log₁₀" : "")
+        }
+        exportMeta={exportMeta(chart)}
+        data={series}
+        min={430}
+        height={290}
+        option={{
+          grid: { top: 48 },
+          legend: { type: "scroll" },
+          xAxis: {
+            ...axis("s", log),
+            min: log ? undefined : 0,
+            max: timeout_seconds,
+          },
+          yAxis: { ...axis("%"), min: 0, max: 100 },
+          tooltip: { trigger: "axis" },
+          series: series.map(({ name, seconds }, i) => ({
+            name,
+            type: "line",
+            color: variantColor(i),
+            step: "end",
+            showSymbol: false,
+            data: [
+              [log ? fastest : 0, 0],
+              ...seconds.map((x, k) => [x, (100 * (k + 1)) / seeds.length]),
+              [timeout_seconds, (100 * seconds.length) / seeds.length],
+            ],
+          })),
+        }}
+      />
     </div>
   );
 }
 
-function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
+function Conflicts({
+  chart,
+  names,
+  log,
+}: {
+  chart: ChartContext;
+  names: string[];
+  log: boolean;
+}) {
   const { t } = useApp();
   const { batch } = chart;
   const series = names.map((name) => {
@@ -845,10 +874,11 @@ function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
     };
   });
   const title = t("Conflicts and solving time", "衝突數與求解時間");
-  const note = t(
-    "One verified collision per point, on log₁₀ axes. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
-    "每點為一筆驗證成功的碰撞，兩軸皆為對數₁₀。逾時試次的衝突數與時間同被時限截尾，故不納入。",
-  );
+  const note =
+    t(
+      "One verified collision per point. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
+      "每點為一筆驗證成功的碰撞。逾時試次的衝突數與時間同被時限截尾，故不納入。",
+    ) + (log ? " log₁₀" : "");
   if (series.every(({ points }) => !points.length))
     return (
       <Panel title={title} note={note}>
@@ -866,8 +896,8 @@ function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
       option={{
         grid: { top: 48 },
         legend: { type: "scroll" },
-        xAxis: axis(t("Conflicts", "衝突數"), true),
-        yAxis: axis(t("Solving time (s)", "求解時間（秒）"), true),
+        xAxis: axis(t("Conflicts", "衝突數"), log),
+        yAxis: axis(t("Solving time (s)", "求解時間（秒）"), log),
         tooltip: {
           formatter: ({
             seriesName,
@@ -995,7 +1025,13 @@ function GroupCConformity({
 const registers = [..."Wabcdefgh"];
 const pathSteps = Array.from({ length: 18 }, (_, t) => t);
 
-function Deviations({ chart, names }: { chart: ChartContext; names: string[] }) {
+function Deviations({
+  chart,
+  names,
+}: {
+  chart: ChartContext;
+  names: string[];
+}) {
   const { t } = useApp();
   const { batch } = chart;
   const [name, pick] = useState(names[0]);
@@ -1034,7 +1070,17 @@ function Deviations({ chart, names }: { chart: ChartContext; names: string[] }) 
       </div>
       <Chart
         title={title + " · " + current}
-        note={note + " n = " + variant.successes}
+        note={
+          note +
+          " n = " +
+          variant.successes +
+          (cells.some(([, , count]) => count)
+            ? ""
+            : t(
+                " Every verified collision followed the path, so no cell deviates.",
+                " 全數驗證成功的碰撞皆符合路徑，無任何格偏離。",
+              ))
+        }
         exportMeta={exportMeta(chart)}
         data={{ variant: current, cells }}
         min={620}
@@ -1159,8 +1205,7 @@ function BDecomposition({
               title={title + " · " + t("Outcomes", "結果")}
             />
             <Deviations chart={{ batch }} names={names} />
-            <Runtime chart={{ batch }} names={names} />
-            <Conflicts chart={{ batch }} names={names} />
+            <Measurements chart={{ batch }} names={names} />
             <Forest chart={{ batch }} contrasts={contrasts} />
             <Pairs chart={{ batch }} contrasts={contrasts} />
           </div>
@@ -1257,8 +1302,7 @@ function CContext({
       )}
       <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
       <Deviations chart={chart} names={names} />
-      <Runtime chart={chart} names={names} />
-      <Conflicts chart={chart} names={names} />
+      <Measurements chart={chart} names={names} />
       {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
       <GroupCConformity chart={chart} names={names} steps={steps} />
       <Pairs chart={chart} contrasts={contrasts} />
@@ -1359,11 +1403,7 @@ function CRandom({
         chart={chart}
         names={[group.baseline, group.c, ...group.controls]}
       />
-      <Runtime
-        chart={chart}
-        names={[group.baseline, group.c, ...group.controls]}
-      />
-      <Conflicts
+      <Measurements
         chart={chart}
         names={[group.baseline, group.c, ...group.controls]}
       />

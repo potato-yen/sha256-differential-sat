@@ -216,6 +216,13 @@ try {
   await follow
     .getByRole("heading", { name: "Table 1 deviations · A+B+C", exact: true })
     .waitFor();
+  const scatter = follow.locator("section").filter({
+    has: follow.getByRole("heading", {
+      name: "Conflicts and solving time",
+      exact: true,
+    }),
+  });
+  assert((await scatter.textContent()).includes("log₁₀"));
   await follow.getByRole("button", { name: "Linear", exact: true }).click();
   assert.equal(
     await follow
@@ -223,6 +230,22 @@ try {
       .getAttribute("aria-pressed"),
     "true",
   );
+  // One control drives the runtime, cumulative and conflict axes together.
+  assert.equal(
+    await follow.getByRole("button", { name: "Linear", exact: true }).count(),
+    1,
+  );
+  assert(!(await scatter.textContent()).includes("log₁₀"));
+  await follow
+    .locator("section")
+    .filter({
+      has: follow.getByRole("heading", {
+        name: "Cumulative success",
+        exact: true,
+      }),
+    })
+    .getByText(/300 s$/)
+    .waitFor();
   assert(!requests.some((request) => /\/data\/(pilot|formal)\//.test(request)));
   assert.deepEqual(
     requests

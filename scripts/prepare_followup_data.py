@@ -4,7 +4,9 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from scripts.followup import C_BACKGROUNDS, COLUMNS, DEFAULT_SEEDS, PLANS, STEPS, parse_deviations, path_class
+from scripts.followup import (
+    C_BACKGROUNDS, C_STEPS, COLUMNS, DEFAULT_SEEDS, PLANS, STEPS, parse_deviations, path_class,
+)
 from scripts.summarize_followup import (
     BOOTSTRAP_SEED, RESAMPLES, STATUSES, contrast_statistics, control_rank, deviation_counts,
     read_batch, report, rule_statistics, variant_statistics,
@@ -16,9 +18,36 @@ ENVIRONMENT_FIELDS = {
     "cpu": str, "os": str, "memory_limit_bytes": int, "memory_limit_enforced": bool,
 }
 PATH_CLASSES = ("full", "e4_only", "other")
+GROUP_C_CONDITIONS = 32
 SHA256 = re.compile(r"[0-9a-f]{64}")
 DELTA_W = re.compile(rf"[0-9a-f]{{8}}(?::[0-9a-f]{{8}}){{{STEPS - 1}}}")
-GROUP_C_FLAGS = re.compile(r"[01]{32}")
+GROUP_C_FLAGS = re.compile(rf"[01]{{{GROUP_C_CONDITIONS}}}")
+
+
+def group_c_steps():
+    """Return the Table 2 step behind each of the 32 approved conditions, in flag order."""
+    steps = {k: step for step, indices in C_STEPS.items() for k in indices}
+    if sorted(steps) != list(range(GROUP_C_CONDITIONS)):
+        raise ValueError("Table 2 step ranges do not cover the 32 approved conditions exactly")
+    return [steps[k] for k in range(GROUP_C_CONDITIONS)]
+
+
+def group_c_satisfaction(wins):
+    """Count verified collisions whose two messages both satisfy each condition.
+
+    Conditions are counted individually and per Table 2 step, where a step counts
+    only when every condition it lists holds. Both views describe the collisions a
+    variant produced without those clauses in its CNF, so they are sample
+    observations rather than established logical implications.
+    """
+    def satisfied(row, k):
+        return row["group_c_m1_flags"][k] == "1" and row["group_c_m2_flags"][k] == "1"
+
+    return dict(
+        conditions=[sum(satisfied(row, k) for row in wins) for k in range(GROUP_C_CONDITIONS)],
+        steps={f"Cs{step}": sum(all(satisfied(row, k) for k in indices) for row in wins)
+               for step, indices in C_STEPS.items()},
+    )
 
 
 def validate_archive(plan, manifest, runs):
@@ -76,13 +105,17 @@ def validate_archive(plan, manifest, runs):
 
 
 def prepare_variant(rows):
-    paths = [parse_deviations(row["deviations"]) for row in rows if row["success"]]
+    wins = [row for row in rows if row["success"]]
+    paths = [parse_deviations(row["deviations"]) for row in wins]
     classes = Counter(map(path_class, paths))
     return dict(
         variant_statistics(rows),
         path_classes={label: classes[label] for label in PATH_CLASSES},
         deviations={f"{c}{t}": n for (c, t), n in deviation_counts(paths).items()},
+        group_c_satisfied=group_c_satisfaction(wins),
         par2_by_seed=[row["par2"] for row in rows],
+        # Timed-out runs report counts truncated at the timeout; missing counts stay null.
+        conflicts_by_seed=[int(row["conflicts"]) if row["conflicts"] else None for row in rows],
         status_by_seed=[row["status"] for row in rows],
         success_by_seed=[row["success"] for row in rows],
     )
@@ -164,6 +197,7 @@ def prepare_followups(root: Path) -> dict[str, dict]:
                     statuses={status: statuses[status] for status in STATUSES},
                     contrasts=sum(item["contrasts_count"] for item in summaries)),
         bootstrap=dict(seed=BOOTSTRAP_SEED, resamples=RESAMPLES, multiple_comparison_corrected=False),
+        group_c_steps=group_c_steps(),
         plans=summaries,
     )
     return files

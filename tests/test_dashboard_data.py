@@ -126,6 +126,9 @@ class FollowupData(unittest.TestCase):
         self.assertEqual(index["common"]["seeds"], list(range(201, 301)))
         self.assertEqual(index["bootstrap"], dict(
             seed=256, resamples=5000, multiple_comparison_corrected=False))
+        # Table 2 steps behind the 32 approved conditions, in C-driver flag order.
+        self.assertEqual(index["group_c_steps"],
+                         [4] * 8 + [5] * 14 + [6] + [7] * 4 + [8] * 3 + [9, 10])
         plans = ["w5-holdout", "b-decomposition", "c-context", "c-random"]
         self.assertEqual([item["plan"] for item in index["plans"]], plans)
         self.assertEqual([item["successes"] for item in index["plans"]], [100, 995, 2749, 2194])
@@ -151,7 +154,18 @@ class FollowupData(unittest.TestCase):
                 self.assertEqual(len(variant["status_by_seed"]), 100)
                 self.assertEqual(len(variant["par2_by_seed"]), 100)
                 self.assertEqual(len(variant["success_by_seed"]), 100)
+                self.assertEqual(len(variant["conflicts_by_seed"]), 100)
+                self.assertEqual(sum(x is not None for x in variant["conflicts_by_seed"]),
+                                 variant["conflicts_n"])
                 self.assertEqual(sum(variant["path_classes"].values()), variant["successes"])
+                satisfied = variant["group_c_satisfied"]
+                self.assertEqual(len(satisfied["conditions"]), 32)
+                self.assertEqual(sorted(satisfied["steps"]),
+                                 sorted(f"Cs{step}" for step in (4, 5, 6, 7, 8, 9, 10)))
+                for count in [*satisfied["conditions"], *satisfied["steps"].values()]:
+                    self.assertLessEqual(count, variant["successes"])
+                # A step counts only when every condition it lists holds in both messages.
+                self.assertLessEqual(satisfied["steps"]["Cs8"], min(satisfied["conditions"][27:30]))
             for contrast in batch["contrasts"]:
                 variants = batch["variants"]
                 before = variants[contrast["before"]]["par2_by_seed"]
@@ -176,6 +190,14 @@ class FollowupData(unittest.TestCase):
         self.assertEqual(contrast["counts"], dict(lower=94, higher=6, tied=0))
         cs4 = context["variants"]["A+Cs4"]
         self.assertEqual((cs4["full_table1"], cs4["successes"]), (22, 99))
+        # Report §3(d): without any C clauses, the A+B collisions already satisfy 27 of the
+        # 32 conditions in every sample, while all three Cs8 conditions hold together in 10.
+        satisfied = context["variants"]["A+B"]["group_c_satisfied"]
+        self.assertEqual(sum(count == 100 for count in satisfied["conditions"]), 27)
+        self.assertEqual([satisfied["conditions"][k] for k in (9, 21, 27, 28, 29)],
+                         [40, 40, 48, 46, 47])
+        self.assertEqual(satisfied["steps"],
+                         dict(Cs4=100, Cs5=40, Cs6=100, Cs7=100, Cs8=10, Cs9=100, Cs10=100))
 
         random_controls = files["followups/c-random"]
         group = random_controls["control_groups"][0]

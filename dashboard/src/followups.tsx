@@ -624,6 +624,7 @@ function W5({ batch, steps }: { batch: FollowupBatch; steps: number[] }) {
           {t("Unclassified", "未分類")} {rule.unclassified}
         </p>
       </Panel>
+      <Deviations chart={{ batch }} names={batch.variant_order} />
       <Runtime chart={{ batch }} names={batch.variant_order} />
       <Conflicts chart={{ batch }} names={batch.variant_order} />
       <GroupCConformity
@@ -991,6 +992,86 @@ function GroupCConformity({
   );
 }
 
+const registers = [..."Wabcdefgh"];
+const pathSteps = Array.from({ length: 18 }, (_, t) => t);
+
+function Deviations({ chart, names }: { chart: ChartContext; names: string[] }) {
+  const { t } = useApp();
+  const { batch } = chart;
+  const [name, pick] = useState(names[0]);
+  const current = names.includes(name) ? name : names[0];
+  const variant = batch.variants[current];
+  const cells = pathSteps.flatMap((step) =>
+    registers.map((register, row) => [
+      step,
+      row,
+      variant.deviations[register + step] ?? 0,
+    ]),
+  );
+  const title = t("Table 1 deviations", "表 1 偏離格");
+  const note = t(
+    "Verified collisions deviating from the 18-step path at each of its 162 cells. Zero-based steps, with ΔW above the eight registers.",
+    "各格偏離 18 步路徑的驗證成功筆數，共 162 格。步驟從 0 起算，ΔW 列於八個暫存器之上。",
+  );
+  if (!variant.successes)
+    return (
+      <Panel title={title} note={note}>
+        <p>{t("No verified collisions (0).", "無驗證成功的碰撞（0）。")}</p>
+      </Panel>
+    );
+  return (
+    <div className="followup-group">
+      <div className="tools">
+        <select
+          aria-label={t("Variant", "變體")}
+          value={current}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {names.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+      </div>
+      <Chart
+        title={title + " · " + current}
+        note={note + " n = " + variant.successes}
+        exportMeta={exportMeta(chart)}
+        data={{ variant: current, cells }}
+        min={620}
+        height={360}
+        option={{
+          grid: { left: 52, right: 24, top: 18, bottom: 94 },
+          xAxis: {
+            ...cat(pathSteps),
+            name: t("Step", "步驟"),
+            nameLocation: "middle",
+            nameGap: 26,
+          },
+          yAxis: { ...cat(registers.map((r) => "Δ" + r)), inverse: true },
+          tooltip: {
+            formatter: ({ value }: { value: number[] }) =>
+              `Δ${registers[value[1]]}${value[0]} · ` +
+              `${value[2]}/${variant.successes}`,
+          },
+          visualMap: {
+            show: true,
+            min: 0,
+            max: variant.successes,
+            dimension: 2,
+            orient: "horizontal",
+            bottom: 0,
+            left: "center",
+            text: [String(variant.successes), "0"],
+            textStyle: { color: css("text") },
+            inRange: { color: [css("border"), css("accent")] },
+          },
+          series: [{ type: "heatmap", data: cells }],
+        }}
+      />
+    </div>
+  );
+}
+
 function BDecomposition({
   batch,
   steps,
@@ -1077,6 +1158,7 @@ function BDecomposition({
               names={names}
               title={title + " · " + t("Outcomes", "結果")}
             />
+            <Deviations chart={{ batch }} names={names} />
             <Runtime chart={{ batch }} names={names} />
             <Conflicts chart={{ batch }} names={names} />
             <Forest chart={{ batch }} contrasts={contrasts} />
@@ -1174,6 +1256,7 @@ function CContext({
         />
       )}
       <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
+      <Deviations chart={chart} names={names} />
       <Runtime chart={chart} names={names} />
       <Conflicts chart={chart} names={names} />
       {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
@@ -1271,6 +1354,10 @@ function CRandom({
             ? t("Outcomes and full-path conformity", "結果與完整路徑符合率")
             : t("Outcomes", "結果")
         }
+      />
+      <Deviations
+        chart={chart}
+        names={[group.baseline, group.c, ...group.controls]}
       />
       <Runtime
         chart={chart}

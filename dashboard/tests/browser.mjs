@@ -178,6 +178,51 @@ try {
     "32 variants",
   );
   assert.equal(await background("A+B").getAttribute("aria-pressed"), "true");
+  const conformity = follow.locator("section").filter({
+    has: follow.getByRole("heading", {
+      name: "Conformity by Table 2 step",
+      exact: true,
+    }),
+  });
+  assert.deepEqual(
+    await conformity
+      .getByRole("row")
+      .filter({
+        has: follow.getByRole("rowheader", { name: "A+B", exact: true }),
+      })
+      .getByRole("cell")
+      .allTextContents(),
+    [
+      "100",
+      "100/100",
+      "40/100",
+      "100/100",
+      "100/100",
+      "10/100",
+      "100/100",
+      "100/100",
+    ],
+  );
+  await follow
+    .getByRole("heading", { name: "Group C conformity", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", { name: "Conflicts and solving time", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", { name: "Cumulative success", exact: true })
+    .waitFor();
+  await follow.getByLabel("Variant", { exact: true }).selectOption("A+B+C");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · A+B+C", exact: true })
+    .waitFor();
+  await follow.getByRole("button", { name: "Linear", exact: true }).click();
+  assert.equal(
+    await follow
+      .getByRole("button", { name: "Linear", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   assert(!requests.some((request) => /\/data\/(pilot|formal)\//.test(request)));
   assert.deepEqual(
     requests

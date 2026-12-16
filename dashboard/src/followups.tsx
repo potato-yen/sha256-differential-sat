@@ -18,16 +18,35 @@ const planNames = {
   "c-context": ["C Context", "C 背景比較"],
   "c-random": ["C Random", "C 隨機對照"],
 } as const;
+const planDescriptions: Record<Plan, readonly [string, string]> = {
+  "w5-holdout": [
+    "Holdout check of the frozen 8-index W5 rule on Group A collisions.",
+    "在新的 A 組碰撞樣本上驗證固定的 W5 八位元規則。",
+  ],
+  "b-decomposition": [
+    "Splits Group B into Δa and Δe, then adds W4–W8 one word at a time.",
+    "將 B 組拆為 Δa 與 Δe，並逐一加入 W4–W8 排程字差分。",
+  ],
+  "c-context": [
+    "Tests Group C steps across none, A, B and A+B backgrounds.",
+    "在 none、A、B 與 A+B 四種背景檢驗 C 組各步條件。",
+  ],
+  "c-random": [
+    "Compares Group C against five matched random controls per background.",
+    "在四種背景將 C 組與五組配對隨機對照並列比較。",
+  ],
+};
 const backgrounds = ["none", "A", "B", "A+B"] as const;
 const statuses = ["SAT", "UNSAT", "UNKNOWN", "TIMEOUT"] as const;
 const pathClasses = ["full", "e4_only", "other"] as const;
-const defaultRoute: FollowupRoute = { plan: "w5-holdout", background: "none" };
+const overviewRoute: FollowupRoute = { view: "overview" };
 type Plan = keyof typeof planNames;
 type Background = (typeof backgrounds)[number];
 type Status = (typeof statuses)[number];
 type PathClass = (typeof pathClasses)[number];
 type Counts = Record<Status, number>;
-export type FollowupRoute = { plan: Plan; background: Background };
+export type FollowupRoute =
+  { view: "overview" } | { view: "batch"; plan: Plan; background: Background };
 
 function usesBackground(plan: Plan) {
   return plan === "c-context" || plan === "c-random";
@@ -37,19 +56,26 @@ export function followupRoute(hash: string): FollowupRoute | undefined {
   const [page, query] = hash.slice(1).split("?");
   if (page !== "followups") return undefined;
   const params = new URLSearchParams(query);
-  const plan = (params.get("plan") ?? defaultRoute.plan) as Plan;
+  const rawPlan = params.get("plan");
+  if (rawPlan === null) return overviewRoute;
+  const plan = rawPlan as Plan;
   const background = (params.get("bg") ?? "none").replace(
     "A B",
     "A+B",
   ) as Background;
   if (!Object.hasOwn(planNames, plan) || !backgrounds.includes(background))
-    return defaultRoute;
-  return { plan, background: usesBackground(plan) ? background : "none" };
+    return overviewRoute;
+  return {
+    view: "batch",
+    plan,
+    background: usesBackground(plan) ? background : "none",
+  };
 }
 
-export function followupUrl({ plan, background }: FollowupRoute) {
-  const params = new URLSearchParams({ plan });
-  if (usesBackground(plan)) params.set("bg", background);
+export function followupUrl(route: FollowupRoute) {
+  if (route.view === "overview") return "#followups";
+  const params = new URLSearchParams({ plan: route.plan });
+  if (usesBackground(route.plan)) params.set("bg", route.background);
   return "#followups?" + params.toString();
 }
 
@@ -161,10 +187,10 @@ function classLabel(label: PathClass, t: Translate) {
 }
 
 export function Followups({
-  plan,
-  background,
+  route,
   navigate,
-}: FollowupRoute & {
+}: {
+  route: FollowupRoute;
   navigate: (route: FollowupRoute) => void;
 }) {
   const { t } = useApp();
@@ -174,73 +200,225 @@ export function Followups({
         className="followup-tabs"
         aria-label={t("Follow-up batches", "探索批次")}
       >
+        <a
+          href={followupUrl(overviewRoute)}
+          aria-current={route.view === "overview" ? "page" : undefined}
+        >
+          {t("Overview", "總覽")}
+        </a>
         {(Object.keys(planNames) as Plan[]).map((name) => (
           <a
             key={name}
-            href={followupUrl({ plan: name, background: "none" })}
-            aria-current={plan === name ? "page" : undefined}
+            href={followupUrl({
+              view: "batch",
+              plan: name,
+              background: "none",
+            })}
+            aria-current={
+              route.view === "batch" && route.plan === name ? "page" : undefined
+            }
           >
             {planLabel(name, t)}
           </a>
         ))}
       </nav>
-      <Load<FollowupIndex | FollowupBatch>
-        paths={["followups/index", "followups/" + plan]}
-      >
-        {(index, batch) =>
-          "plans" in index &&
-          "variants" in batch && (
+      {route.view === "overview" ? (
+        <Load<FollowupIndex> paths={["followups/index"]}>
+          {(index) => (
             <>
-              <TrialSummary index={index} batch={batch} />
-              <div className="between">
-                <h2>
-                  {planLabel(plan, t)}
-                  {usesBackground(plan) && " · " + background}
-                </h2>
-                {usesBackground(plan) && (
-                  <div
-                    className="tools"
-                    role="group"
-                    aria-label={t("Background", "背景")}
-                  >
-                    {backgrounds.map((bg) => (
-                      <button
-                        key={bg}
-                        aria-pressed={bg === background}
-                        onClick={() => navigate({ plan, background: bg })}
-                      >
-                        {bg}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {plan === "w5-holdout" && <W5 batch={batch} />}
-              {plan === "b-decomposition" && <BDecomposition batch={batch} />}
-              {plan === "c-context" && (
-                <CContext
-                  key={background}
-                  batch={batch}
-                  background={background}
-                />
-              )}
-              {plan === "c-random" && (
-                <CRandom
-                  key={background}
-                  batch={batch}
-                  background={background}
-                />
-              )}
+              <OverviewSummary index={index} />
+              <BatchOverviewCards index={index} />
               <Sources />
             </>
-          )
-        }
-      </Load>
+          )}
+        </Load>
+      ) : (
+        <Load<FollowupIndex | FollowupBatch>
+          paths={["followups/index", "followups/" + route.plan]}
+        >
+          {(index, batch) =>
+            "plans" in index &&
+            "variants" in batch && (
+              <>
+                <BatchSummary index={index} batch={batch} />
+                <div className="between">
+                  <h2>
+                    {planLabel(route.plan, t)}
+                    {usesBackground(route.plan) && " · " + route.background}
+                  </h2>
+                  {usesBackground(route.plan) && (
+                    <div
+                      className="tools"
+                      role="group"
+                      aria-label={t("Background", "背景")}
+                    >
+                      {backgrounds.map((bg) => (
+                        <button
+                          key={bg}
+                          aria-pressed={bg === route.background}
+                          onClick={() =>
+                            navigate({
+                              view: "batch",
+                              plan: route.plan,
+                              background: bg,
+                            })
+                          }
+                        >
+                          {bg}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {route.plan === "w5-holdout" && <W5 batch={batch} />}
+                {route.plan === "b-decomposition" && (
+                  <BDecomposition batch={batch} />
+                )}
+                {route.plan === "c-context" && (
+                  <CContext
+                    key={route.background}
+                    batch={batch}
+                    background={route.background}
+                  />
+                )}
+                {route.plan === "c-random" && (
+                  <CRandom
+                    key={route.background}
+                    batch={batch}
+                    background={route.background}
+                  />
+                )}
+                <Sources />
+              </>
+            )
+          }
+        </Load>
+      )}
     </>
   );
 }
 
-function TrialSummary({
+function MeasurementStats({
+  runs,
+  successes,
+  timeouts,
+  contrasts,
+}: {
+  runs: number;
+  successes: number;
+  timeouts: number;
+  contrasts: number;
+}) {
+  const { t } = useApp();
+  const stats: [string, number][] = [
+    [t("Trials", "試次"), runs],
+    [t("Verified within timeout", "限時驗證成功"), successes],
+    [t("Timeouts", "逾時"), timeouts],
+    [t("Paired contrasts", "配對比較"), contrasts],
+  ];
+  return (
+    <div className="stats">
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <small>{label}</small>
+          <strong>{value.toLocaleString("en-US")}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OverviewSummary({ index }: { index: FollowupIndex }) {
+  const { t } = useApp();
+  const { totals } = index;
+  const { seeds, timeout_seconds, workers, solver_version, environment } =
+    index.common;
+  return (
+    <Panel
+      title={t(
+        "Exploratory measurements · All 4 batches",
+        "探索量測 · 全部 4 批",
+      )}
+    >
+      <MeasurementStats
+        runs={totals.runs}
+        successes={totals.successes}
+        timeouts={totals.statuses.TIMEOUT}
+        contrasts={totals.contrasts}
+      />
+      <p>
+        {t(
+          "Totals count trial runs across all four exploratory batches, including repeated variants and seeds. Comparisons use the same seeds and baseline within each batch. Verified on-time collisions use solver time for PAR2; all other runs cost twice the timeout.",
+          "總量按四個探索批次的執行次數合計，包含重複執行的變體與種子。各比較採同批相同種子與基準。PAR2 對限時驗證成功採求解秒數，其餘按時限的兩倍計算。",
+        )}
+      </p>
+      <p>
+        Seeds {seeds[0]}–{seeds.at(-1)} · {timeout_seconds} s · {workers}{" "}
+        {t("workers", "個工作程序")} · Kissat {solver_version} ·{" "}
+        {environment.cpu} · {environment.os}
+      </p>
+    </Panel>
+  );
+}
+
+function BatchOverviewCards({ index }: { index: FollowupIndex }) {
+  const { t } = useApp();
+  return (
+    <div className="followup-group">
+      <h2>{t("Exploratory batches", "探索批次")}</h2>
+      <div className="followup-cards">
+        {index.plans.map((item) => {
+          const title = planLabel(item.plan, t);
+          const description = t(
+            planDescriptions[item.plan][0],
+            planDescriptions[item.plan][1],
+          );
+          const metrics: [string, number][] = [
+            [t("Trials", "試次"), item.runs],
+            [t("Verified", "驗證成功"), item.successes],
+            [t("Timeouts", "逾時"), item.timeouts],
+            [t("Contrasts", "配對比較"), item.contrasts_count],
+          ];
+          return (
+            <a
+              key={item.plan}
+              className="followup-card"
+              href={followupUrl({
+                view: "batch",
+                plan: item.plan,
+                background: "none",
+              })}
+            >
+              <div className="between">
+                <h3>{title}</h3>
+                <span className="followup-card-variants">
+                  {t(
+                    `${item.variants_count} ${item.variants_count === 1 ? "variant" : "variants"}`,
+                    `${item.variants_count} 個變體`,
+                  )}
+                </span>
+              </div>
+              <p>{description}</p>
+              <div className="followup-card-stats">
+                {metrics.map(([label, value]) => (
+                  <div key={label}>
+                    <small>{label}</small>
+                    <strong>{value.toLocaleString("en-US")}</strong>
+                  </div>
+                ))}
+              </div>
+              <span className="followup-card-action">
+                {t("Open batch →", "進入批次 →")}
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BatchSummary({
   index,
   batch,
 }: {
@@ -248,36 +426,22 @@ function TrialSummary({
   batch: FollowupBatch;
 }) {
   const { t } = useApp();
-  const { totals } = index;
   const { seeds, timeout_seconds, workers, solver_version, environment } =
     batch.meta;
   const item = index.plans.find(({ plan }) => plan === batch.plan)!;
-  const stats: [string, number][] = [
-    [t("Trials", "試次"), totals.runs],
-    [t("Verified within timeout", "限時驗證成功"), totals.successes],
-    [t("Timeouts", "逾時"), totals.statuses.TIMEOUT],
-    [t("Paired contrasts", "配對比較"), totals.contrasts],
-  ];
+  const batchTitle = planLabel(batch.plan, t);
   return (
-    <Panel title={t("Exploratory measurements", "探索量測")}>
-      <div className="stats">
-        {stats.map(([label, value]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <strong>{value.toLocaleString("en-US")}</strong>
-          </div>
-        ))}
-      </div>
+    <Panel title={`${t("Batch measurements", "本批量測")} · ${batchTitle}`}>
+      <MeasurementStats
+        runs={item.runs}
+        successes={item.successes}
+        timeouts={item.timeouts}
+        contrasts={item.contrasts_count}
+      />
       <p>
         {t(
-          "Totals count trial runs, including repeated variants and seeds. Comparisons use the same seeds and baseline within each batch. Verified on-time collisions use solver time for PAR2; all other runs cost twice the timeout.",
-          "總量按執行次數計算，包含重複執行的變體與種子。各比較採同批相同種子與基準。PAR2 對限時驗證成功採求解秒數，其餘按時限的兩倍計算。",
-        )}
-      </p>
-      <p>
-        {t(
-          `This batch · ${item.variants_count} variants · ${item.runs.toLocaleString("en-US")} trials · ${item.successes.toLocaleString("en-US")} verified · ${item.timeouts} timeouts`,
-          `本批 · ${item.variants_count} 個變體 · ${item.runs.toLocaleString("en-US")} 次試次 · ${item.successes.toLocaleString("en-US")} 次驗證成功 · ${item.timeouts} 次逾時`,
+          `Counts above cover only the ${batchTitle} batch (${item.variants_count} ${item.variants_count === 1 ? "variant" : "variants"}). Comparisons use the same seeds and baseline within this batch. Verified on-time collisions use solver time for PAR2; all other runs cost twice the timeout.`,
+          `以上計數僅涵蓋 ${batchTitle} 批次（${item.variants_count} 個變體）。各比較採本批相同種子與基準。PAR2 對限時驗證成功採求解秒數，其餘按時限的兩倍計算。`,
         )}
       </p>
       <p>

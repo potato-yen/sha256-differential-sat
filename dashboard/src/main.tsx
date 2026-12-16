@@ -116,7 +116,10 @@ function App() {
   };
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [id, Boolean(followup)]);
+  }, [
+    id,
+    followup ? (followup.view === "batch" ? followup.plan : "overview") : "",
+  ]);
   return (
     <Context.Provider value={{ ...r, t, go, theme }}>
       <aside className={open ? "open" : ""}>
@@ -140,7 +143,7 @@ function App() {
             </a>
           ))}
           <a
-            href={followupUrl({ plan: "w5-holdout", background: "none" })}
+            href={followupUrl({ view: "overview" })}
             aria-current={followup ? "page" : undefined}
             onClick={() => show(false)}
           >
@@ -204,7 +207,7 @@ function App() {
         <article className={followup ? "followups" : undefined}>
           <h1>{label}</h1>
           {followup ? (
-            <Followups {...followup} navigate={navigate} />
+            <Followups route={followup} navigate={navigate} />
           ) : (
             <Load<Summary> paths={[r.phase + "/summary"]}>
               {(s) => <Page key={r.phase} s={s} />}

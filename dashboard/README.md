@@ -56,11 +56,15 @@ written.
 
 ## Follow-up Trials
 
-The Exploratory navigation item opens W5 Holdout, B Decomposition, C Context
-and C Random. The four batches cover 7,100 runs. Repeated variants and seeds
-in different batches count as separate trials. For a direct link to the A+B
-background in C Context, use `#followups?plan=c-context&bg=A%2BB`. The view
-requests its index and selected batch on entry.
+The Exploratory navigation item opens the Follow-up Trials Overview at
+`#followups`, showing aggregate totals across the four batches (7,100 runs)
+and cards linking to W5 Holdout, B Decomposition, C Context and C Random.
+Repeated variants and seeds in different batches count as separate trials.
+Missing or invalid `plan` or `bg` parameters default to `#followups`. For a
+direct link to a batch or background, use `#followups?plan=w5-holdout` or
+`#followups?plan=c-context&bg=A%2BB`. Overview requests only
+`followups/index.json`; each batch view requests the index and selected batch
+on entry.
 [Follow-up archives](../docs/experiments/followups)
 
 - `followups/index.json` contains the total trial, result status and contrast
@@ -120,8 +124,9 @@ npm run build
 npm test
 ```
 
-The browser suite saves screenshots of the six research pages and all four
-Follow-up Trials tabs under the ignored `screenshots/` directory. It checks
+The browser suite saves screenshots of the six research pages, the Follow-up
+Trials overview and all four Follow-up Trials batch tabs under the ignored
+`screenshots/` directory. It checks
 desktop and mobile layouts, dark and light themes, both languages, navigation,
 exports, data requests, and recovery from a failed request. Inspect labels,
 tooltips, keyboard focus, contrast and horizontal scrolling.

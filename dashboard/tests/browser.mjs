@@ -225,7 +225,7 @@ try {
     const section = follow.locator("section").filter({
       has: follow.getByRole("heading", { name: heading, exact: true }),
     });
-    assert((await section.textContent()).includes("log₁₀"), heading);
+    assert(/log₁₀/i.test(await section.textContent()), heading);
   }
   assert.equal(
     await follow.getByRole("button", { name: "Linear", exact: true }).count(),
@@ -363,6 +363,21 @@ try {
     "28 variants",
   );
   await follow.getByText(/All six variants timed out/).waitFor();
+  // A variant with nothing to draw keeps its picker, so the next one stays reachable.
+  const variantPicker = follow.getByLabel("Variant", { exact: true });
+  await variantPicker.selectOption("C");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · C", exact: true })
+    .waitFor();
+  await follow
+    .getByText("No verified collisions (0). Every run timed out.", {
+      exact: true,
+    })
+    .waitFor();
+  await variantPicker.selectOption("none");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · none", exact: true })
+    .waitFor();
   await follow.getByText(/five matched controls/i).waitFor();
   await follow
     .getByText(/known literature collisions/i)

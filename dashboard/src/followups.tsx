@@ -744,7 +744,7 @@ function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
   const counts = series
     .map(({ name, seconds }) => name + " " + seconds.length)
     .join(" / ");
-  const spread = t("Runtime of verified collisions", "驗證成功的求解時間");
+  const spread = t("Runtime of verified collisions", "驗證成功碰撞的求解時間");
   const reached = t("Cumulative success", "累積成功率");
   const times = series.flatMap(({ seconds }) => seconds);
   if (!times.length)
@@ -752,8 +752,8 @@ function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
       <Panel title={spread}>
         <p>
           {t(
-            "No verified collisions (0). Every run reached the time limit.",
-            "無驗證成功的碰撞（0）。所有試次皆達時限。",
+            "No verified collisions (0). Every run timed out.",
+            "無驗證成功的碰撞（0）。所有試次皆逾時。",
           )}
         </p>
       </Panel>
@@ -796,8 +796,8 @@ function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
         title={reached}
         note={
           t(
-            "Share of the seeds with a verified collision by each elapsed second, over the whole time limit, on a log₁₀ time axis.",
-            "在時限內各經過秒數前已取得驗證碰撞的種子佔比，時間軸為對數₁₀。",
+            "Share of seeds with a verified collision at each elapsed second, across the whole time limit. Log₁₀ time axis.",
+            "在時限內，各經過秒數前已取得驗證碰撞的種子佔比；時間軸為對數₁₀。",
           ) +
           " n = " +
           seeds.length +
@@ -849,8 +849,8 @@ function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
   });
   const title = t("Conflicts and solving time", "衝突數與求解時間");
   const note = t(
-    "One verified collision per point, on log₁₀ axes. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
-    "每點為一筆驗證成功的碰撞，兩軸皆為對數₁₀。逾時試次的衝突數與時間同被時限截尾，故不納入。",
+    "One verified collision per point. Timed-out runs are left out because the timeout truncates both their conflicts and their time. Log₁₀ axes.",
+    "每點為一筆驗證成功的碰撞。逾時試次的衝突數與時間同被時限截尾，故不納入；兩軸皆為對數₁₀。",
   );
   if (series.every(({ points }) => !points.length))
     return (
@@ -880,7 +880,7 @@ function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
             value: number[];
           }) =>
             `${seriesName} · ${t("seed", "種子")} ${value[2]}<br>` +
-            `${value[0].toLocaleString("en-US")} ${t("conflicts", "衝突")} · ` +
+            `${value[0].toLocaleString("en-US")} ${t("conflicts", "次衝突")} · ` +
             `${fmt(value[1])} s`,
         },
         series: series.map(({ name, points }, i) => ({
@@ -918,7 +918,7 @@ function GroupCConformity({
   );
   const note = t(
     "Share of verified collisions whose two messages both satisfy each Table 2 condition, including variants whose CNF never contained it. Sample observations, not logical implications.",
-    "兩份訊息皆滿足各 Table 2 條件的驗證成功佔比，含未將該條件寫入 CNF 的變體。此為樣本觀察，非邏輯蘊含。",
+    "兩份訊息皆滿足各 Table 2 條件的驗證成功碰撞佔比，含未將該條件寫入 CNF 的變體。此為樣本觀察，非邏輯蘊含。",
   );
   return (
     <>
@@ -1022,37 +1022,49 @@ function Deviations({
     "Verified collisions deviating from the 18-step path at each of its 162 cells. Zero-based steps, with ΔW above the eight registers.",
     "各格偏離 18 步路徑的驗證成功筆數，共 162 格。步驟從 0 起算，ΔW 列於八個暫存器之上。",
   );
+  const picker = (
+    <div className="tools">
+      <select
+        aria-label={t("Variant", "變體")}
+        value={current}
+        onChange={(e) => pick(e.target.value)}
+      >
+        {names.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </select>
+    </div>
+  );
+  // Keep the picker in reach: a variant may have nothing to draw, the next one may.
   if (!variant.successes)
     return (
-      <Panel title={title} note={note}>
-        <p>{t("No verified collisions (0).", "無驗證成功的碰撞（0）。")}</p>
-      </Panel>
+      <div className="followup-group">
+        {picker}
+        <Panel title={title + " · " + current} note={note}>
+          <p>
+            {t(
+              "No verified collisions (0). Every run timed out.",
+              "無驗證成功的碰撞（0）。所有試次皆逾時。",
+            )}
+          </p>
+        </Panel>
+      </div>
     );
   return (
     <div className="followup-group">
-      <div className="tools">
-        <select
-          aria-label={t("Variant", "變體")}
-          value={current}
-          onChange={(e) => pick(e.target.value)}
-        >
-          {names.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </div>
+      {picker}
       <Chart
         title={title + " · " + current}
         note={
           note +
-          " n = " +
-          variant.successes +
           (cells.some(([, , count]) => count)
             ? ""
             : t(
                 " Every verified collision followed the path, so no cell deviates.",
                 " 全數驗證成功的碰撞皆符合路徑，無任何格偏離。",
-              ))
+              )) +
+          " n = " +
+          variant.successes
         }
         exportMeta={exportMeta(chart)}
         data={{ variant: current, cells }}

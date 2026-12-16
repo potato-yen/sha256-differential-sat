@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
 });
@@ -182,6 +182,121 @@ try {
     .getByRole("link", { name: "Differential Explorer", exact: true })
     .click();
   await follow.waitForURL((value) => value.hash === legacy);
+  await follow.goto(url + "#followups?plan=c-random&bg=A%2BB");
+  const followupArticle = follow.locator("article.followups");
+  await followupArticle
+    .getByRole("heading", { name: "C Random · A+B", level: 2, exact: true })
+    .waitFor();
+  const forest = followupArticle.locator("section").filter({
+    has: follow.getByRole("heading", {
+      name: "Paired ΔPAR2 and 95% intervals",
+      exact: true,
+    }),
+  });
+  const followupExport = forest.getByLabel(
+    "Export Paired ΔPAR2 and 95% intervals",
+    { exact: true },
+  );
+  for (const format of ["svg", "png", "json"]) {
+    const pending = follow.waitForEvent("download");
+    await followupExport.selectOption(format);
+    const file = await pending;
+    assert(file.suggestedFilename().startsWith("followup-c-random-"));
+    assert(file.suggestedFilename().endsWith("." + format));
+    if (format === "json") {
+      const payload = JSON.parse(await readFile(await file.path(), "utf8"));
+      assert.equal(payload.scope, "followup");
+      assert.equal(payload.plan, "c-random");
+      assert.equal(payload.background, "A+B");
+      assert.deepEqual(
+        payload.seeds,
+        Array.from({ length: 100 }, (_, i) => 201 + i),
+      );
+      assert(!Object.hasOwn(payload, "phase"));
+    }
+  }
+
+  for (const width of [1440, 390]) {
+    await follow.setViewportSize({ width, height: 920 });
+    for (const [theme, lang, heading] of [
+      ["dark", "en", "Follow-up Trials"],
+      ["light", "zh-Hant", "附加探索實驗"],
+    ]) {
+      for (const [name, bg, enTitle, zhTitle] of [
+        ["w5-holdout", "", "W5 Holdout", "W5 保留驗證"],
+        ["b-decomposition", "", "B Decomposition", "B 拆解"],
+        ["c-context", "&bg=A%2BB", "C Context · A+B", "C 背景比較 · A+B"],
+        ["c-random", "&bg=A%2BB", "C Random · A+B", "C 隨機對照 · A+B"],
+      ]) {
+        await follow.goto(url + "#followups?plan=" + name + bg);
+        const html = follow.locator("html");
+        if ((await html.getAttribute("lang")) !== lang)
+          await follow
+            .getByRole("button", {
+              name: lang === "en" ? "EN" : "繁中",
+              exact: true,
+            })
+            .click();
+        if ((await html.getAttribute("data-theme")) !== theme)
+          await follow.getByRole("button", { name: /^(Theme|主題)$/ }).click();
+        await followupArticle
+          .getByRole("heading", { name: heading, level: 1, exact: true })
+          .waitFor();
+        await followupArticle
+          .getByRole("heading", {
+            name: lang === "en" ? enTitle : zhTitle,
+            level: 2,
+            exact: true,
+          })
+          .waitFor();
+        await followupArticle.locator("[role=img] svg").first().waitFor();
+        const currentTab = follow.locator(
+          ".followup-tabs a[aria-current=page]",
+        );
+        await currentTab.focus();
+        await follow.keyboard.press("Tab");
+        await follow.keyboard.press("Shift+Tab");
+        assert.equal(
+          await currentTab.evaluate(
+            (link) => getComputedStyle(link).outlineStyle,
+          ),
+          "solid",
+        );
+        assert(
+          await follow.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          name + " " + width,
+        );
+        if (name === "w5-holdout" && width === 390 && lang === "en") {
+          const plot = follow.getByRole("img", { name: /Frozen W5 rule/ });
+          const fits = await plot.evaluate((element) => {
+            const bounds = element.parentElement.getBoundingClientRect();
+            const text = [...element.querySelectorAll("svg text")];
+            const box = (label) =>
+              text
+                .find((node) => node.textContent === label)
+                .getBoundingClientRect();
+            const categories = ["Full path", "Δe4 only", "Other"].map(box);
+            return (
+              categories.every(
+                (rect, i) =>
+                  rect.left >= bounds.left &&
+                  rect.right <= (categories[i + 1]?.left ?? bounds.right),
+              ) && box("Pass 9").right <= bounds.right
+            );
+          });
+          assert(fits, "W5 chart labels fit at 390 px");
+        }
+        await follow.screenshot({
+          path:
+            "screenshots/followup-" + name + "-" + theme + "-" + width + ".png",
+          fullPage: true,
+        });
+      }
+    }
+  }
+
   await follow.close();
 
   for (const mobile of [false, true]) {

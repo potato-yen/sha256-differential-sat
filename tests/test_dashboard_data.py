@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 import shutil
 from statistics import mean
@@ -222,6 +223,24 @@ class FollowupData(unittest.TestCase):
                         writer.writerows(rows)
                 with self.assertRaisesRegex(ValueError, error):
                     dashboard.prepare_followups(root)
+
+    def test_invalid_common_environment_prevents_all_writes(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / self.archive.relative_to(dashboard.ROOT)
+            shutil.copytree(self.archive, archive)
+            for path in archive.glob("*/manifest.json"):
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                manifest["environment"]["memory_limit_bytes"] = float("inf")
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(dashboard, "ROOT", root), \
+                    patch.object(dashboard, "load_phase", return_value=({}, {}, {}, {})), \
+                    patch.object(dashboard, "literature", return_value={"xor": []}), \
+                    patch.object(dashboard, "prepare", return_value={"summary": {}}), \
+                    patch.object(dashboard, "atomic_write") as write:
+                with self.assertRaisesRegex(ValueError, "environment.*memory_limit_bytes"):
+                    dashboard.main()
+                write.assert_not_called()
 
     def test_failed_followup_prevents_all_writes(self):
         with patch.object(dashboard, "load_phase", return_value=({}, {}, {}, {})), \

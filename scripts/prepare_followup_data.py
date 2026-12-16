@@ -12,7 +12,9 @@ from scripts.summarize_followup import (
 
 COMMON_FIELDS = ("seeds", "timeout_seconds", "workers", "solver_version", "environment")
 BATCH_FIELDS = ("git_revision", "c_driver_sha256", "mapping_sha256")
-ENVIRONMENT_FIELDS = ("cpu", "os", "memory_limit_bytes", "memory_limit_enforced")
+ENVIRONMENT_FIELDS = {
+    "cpu": str, "os": str, "memory_limit_bytes": int, "memory_limit_enforced": bool,
+}
 PATH_CLASSES = ("full", "e4_only", "other")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 DELTA_W = re.compile(rf"[0-9a-f]{{8}}(?::[0-9a-f]{{8}}){{{STEPS - 1}}}")
@@ -26,6 +28,14 @@ def validate_archive(plan, manifest, runs):
     if (manifest["seeds"] != list(DEFAULT_SEEDS) or manifest["timeout_seconds"] != 300
             or manifest["workers"] != 12 or manifest["solver_version"] != "4.0.4"):
         raise ValueError(f"{plan}: manifest run settings differ from the design")
+    environment = manifest.get("environment")
+    if not isinstance(environment, dict):
+        raise ValueError(f"{plan}: manifest has invalid environment")
+    for field, expected_type in ENVIRONMENT_FIELDS.items():
+        if type(environment.get(field)) is not expected_type:
+            raise ValueError(f"{plan}: manifest environment has invalid {field}")
+    if environment["memory_limit_bytes"] < 0:
+        raise ValueError(f"{plan}: manifest environment has invalid memory_limit_bytes")
     pairs = [tuple(pair) for pair in manifest["contrasts"]]
     if len(pairs) != len(design["contrasts"]) or set(pairs) != set(design["contrasts"]):
         raise ValueError(f"{plan}: manifest contrasts differ from the design")

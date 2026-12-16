@@ -1,4 +1,4 @@
-"""Generate static dashboard data from the two published experiment batches."""
+"""Generate static dashboard data from the published experiment batches."""
 
 from collections import Counter, defaultdict
 from contextlib import redirect_stdout
@@ -14,6 +14,7 @@ from statistics import mean, median, quantiles
 import subprocess
 
 from scripts import summarize_experiment as report
+from scripts.prepare_followup_data import prepare_followups
 from scripts.run_experiment import atomic_write, verify_collision_pair
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -276,6 +277,7 @@ def main():
         result = prepare(phase, batch, reference["xor"])
         files.update({f"{phase}/{name}": data for name, data in result.items()})
         print(f"{phase}: {len(batch[1])} runs, {len(batch[3])} verified collisions")
+    files.update(prepare_followups(ROOT / "docs/experiments/followups"))
     for name, data in files.items():
         path = OUTPUT / (name + ".json")
         path.parent.mkdir(parents=True, exist_ok=True)

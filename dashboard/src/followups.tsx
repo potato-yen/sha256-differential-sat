@@ -8,6 +8,7 @@ import {
   css,
   fmt,
   github,
+  masks,
   useApp,
   type Translate,
 } from "./shared";
@@ -621,6 +622,7 @@ function W5({ batch, steps }: { batch: FollowupBatch; steps: number[] }) {
           {t("Unclassified", "未分類")} {rule.unclassified}
         </p>
       </Panel>
+      <Conflicts chart={{ batch }} names={batch.variant_order} />
       <GroupCConformity
         chart={{ batch }}
         names={batch.variant_order}
@@ -701,6 +703,73 @@ function Outcomes({
 }
 
 const subsetLabels = ["Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9", "Cs10"];
+// The configuration palette of the formal pages, reused as categorical variant colours.
+const variantColor = (index: number) => css("c" + masks[index % masks.length]);
+
+function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
+  const { t } = useApp();
+  const { batch } = chart;
+  const series = names.map((name) => {
+    const v = batch.variants[name];
+    return {
+      name,
+      points: batch.meta.seeds.flatMap((seed, i) =>
+        v.success_by_seed[i] && v.conflicts_by_seed[i] !== null
+          ? [[v.conflicts_by_seed[i]!, v.par2_by_seed[i], seed]]
+          : [],
+      ),
+    };
+  });
+  const title = t(
+    "Conflicts and solving time",
+    "衝突數與求解時間",
+  );
+  const note = t(
+    "One verified collision per point, on log₁₀ axes. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
+    "每點為一筆驗證成功的碰撞，兩軸皆為對數₁₀。逾時試次的衝突數與時間同被時限截尾，故不納入。",
+  );
+  if (series.every(({ points }) => !points.length))
+    return (
+      <Panel title={title} note={note}>
+        <p>{t("No verified collisions (0).", "無驗證成功的碰撞（0）。")}</p>
+      </Panel>
+    );
+  return (
+    <Chart
+      title={title}
+      note={note}
+      exportMeta={exportMeta(chart)}
+      data={series}
+      min={470}
+      height={320}
+      option={{
+        grid: { top: 48 },
+        legend: { type: "scroll" },
+        xAxis: axis(t("Conflicts", "衝突數"), true),
+        yAxis: axis(t("Solving time (s)", "求解時間（秒）"), true),
+        tooltip: {
+          formatter: ({
+            seriesName,
+            value,
+          }: {
+            seriesName: string;
+            value: number[];
+          }) =>
+            `${seriesName} · ${t("seed", "種子")} ${value[2]}<br>` +
+            `${value[0].toLocaleString("en-US")} ${t("conflicts", "衝突")} · ` +
+            `${fmt(value[1])} s`,
+        },
+        series: series.map(({ name, points }, i) => ({
+          name,
+          type: "scatter",
+          color: variantColor(i),
+          symbolSize: 6,
+          data: points,
+        })),
+      }}
+    />
+  );
+}
 
 function GroupCConformity({
   chart,
@@ -888,6 +957,7 @@ function BDecomposition({
               names={names}
               title={title + " · " + t("Outcomes", "結果")}
             />
+            <Conflicts chart={{ batch }} names={names} />
             <Forest chart={{ batch }} contrasts={contrasts} />
             <Pairs chart={{ batch }} contrasts={contrasts} />
           </div>
@@ -983,6 +1053,7 @@ function CContext({
         />
       )}
       <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
+      <Conflicts chart={chart} names={names} />
       {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
       <GroupCConformity chart={chart} names={names} steps={steps} />
       <Pairs chart={chart} contrasts={contrasts} />
@@ -1078,6 +1149,10 @@ function CRandom({
             ? t("Outcomes and full-path conformity", "結果與完整路徑符合率")
             : t("Outcomes", "結果")
         }
+      />
+      <Conflicts
+        chart={chart}
+        names={[group.baseline, group.c, ...group.controls]}
       />
       <GroupCConformity
         chart={chart}

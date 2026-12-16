@@ -12,6 +12,7 @@ import {
   Moon,
   Layers,
   ExternalLink,
+  FlaskConical,
 } from "lucide-react";
 import {
   Context,
@@ -25,6 +26,12 @@ import { Overview, Performance } from "./performance";
 import { Factorial } from "./factorial";
 import { Differential } from "./differential";
 import { Solver, DataExplorer } from "./records";
+import {
+  Followups,
+  followupRoute,
+  followupUrl,
+  type FollowupRoute,
+} from "./followups";
 import "./style.css";
 
 const pages = [
@@ -35,8 +42,8 @@ const pages = [
   ["solver", "Solver Behavior", "求解器行為", Activity, Solver],
   ["data", "Data Explorer", "資料探索", Database, DataExplorer],
 ] as const;
-function route(): Route {
-  const [id, query] = location.hash.slice(1).split("?"),
+function route(hash = location.hash): Route {
+  const [id, query] = hash.slice(1).split("?"),
     p = new URLSearchParams(query);
   const phase = p.get("phase") === "pilot" ? "pilot" : "formal",
     m = p.get("config") || "";
@@ -55,20 +62,34 @@ function route(): Route {
   };
 }
 function App() {
-  const [r, set] = useState(route),
+  const [locationState, setLocation] = useState(() => {
+      const followup = followupRoute(location.hash);
+      return { research: followup ? route("") : route(), followup };
+    }),
     [zh, lang] = useState(localStorage.lang === "zh"),
     [theme, change] = useState(
       localStorage.theme === "light" ? "light" : "dark",
     ),
     [open, show] = useState(false);
+  const { research: r, followup } = locationState;
   const t = (a: string, b: string) => (zh ? b : a);
   document.documentElement.dataset.theme = theme;
   document.documentElement.lang = zh ? "zh-Hant" : "en";
   useEffect(() => {
     const update = () => {
-      set(route());
+      const followup = followupRoute(location.hash);
+      if (followup) {
+        const hash = followupUrl(followup);
+        if (location.hash !== hash)
+          history.replaceState(history.state, "", hash);
+      }
+      setLocation((previous) => ({
+        research: followup ? previous.research : route(),
+        followup,
+      }));
       show(false);
     };
+    update();
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -89,9 +110,16 @@ function App() {
     location.hash = url(v);
   };
   const [id, en, cn, , Page] = pages.find((p) => p[0] === r.page) || pages[0];
+  const label = followup ? t("Follow-up Trials", "附加探索實驗") : t(en, cn);
+  const navigate = (next: FollowupRoute) => {
+    location.hash = followupUrl(next);
+  };
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [id]);
+  }, [
+    id,
+    followup ? (followup.view === "batch" ? followup.plan : "overview") : "",
+  ]);
   return (
     <Context.Provider value={{ ...r, t, go, theme }}>
       <aside className={open ? "open" : ""}>
@@ -107,13 +135,21 @@ function App() {
             <a
               key={key}
               href={url({ page: key })}
-              aria-current={id === key ? "page" : undefined}
+              aria-current={!followup && id === key ? "page" : undefined}
               onClick={() => show(false)}
             >
               <Icon size={18} />
               {t(a, b)}
             </a>
           ))}
+          <a
+            href={followupUrl({ view: "overview" })}
+            aria-current={followup ? "page" : undefined}
+            onClick={() => show(false)}
+          >
+            <FlaskConical size={18} />
+            {t("Exploratory", "附加探索")}
+          </a>
         </nav>
         <footer>
           SHA-256 / 18 {t("steps", "步")}
@@ -130,18 +166,24 @@ function App() {
           >
             <Menu />
           </button>
-          <span className="crumb">Differential SAT　/　{t(en, cn)}</span>
-          <div className="switch">
-            {["formal", "pilot"].map((p) => (
-              <button
-                key={p}
-                aria-pressed={p === r.phase}
-                onClick={() => go({ phase: p })}
-              >
-                {p === "formal" ? "Formal" : "Pilot"}
-              </button>
-            ))}
-          </div>
+          <span className="crumb">Differential SAT　/　{label}</span>
+          {followup ? (
+            <span className="followup-header">
+              {t("Exploratory · seeds 201–300", "附加探索 · seeds 201–300")}
+            </span>
+          ) : (
+            <div className="switch">
+              {["formal", "pilot"].map((p) => (
+                <button
+                  key={p}
+                  aria-pressed={p === r.phase}
+                  onClick={() => go({ phase: p })}
+                >
+                  {p === "formal" ? "Formal" : "Pilot"}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             onClick={() => {
               localStorage.lang = zh ? "en" : "zh";
@@ -162,11 +204,15 @@ function App() {
             GitHub <ExternalLink size={14} />
           </a>
         </header>
-        <article>
-          <h1>{t(en, cn)}</h1>
-          <Load<Summary> paths={[r.phase + "/summary"]}>
-            {(s) => <Page key={r.phase} s={s} />}
-          </Load>
+        <article className={followup ? "followups" : undefined}>
+          <h1>{label}</h1>
+          {followup ? (
+            <Followups route={followup} navigate={navigate} />
+          ) : (
+            <Load<Summary> paths={[r.phase + "/summary"]}>
+              {(s) => <Page key={r.phase} s={s} />}
+            </Load>
+          )}
         </article>
       </main>
     </Context.Provider>

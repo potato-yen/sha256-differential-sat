@@ -11,7 +11,7 @@ import argparse
 from collections import Counter
 import csv
 import json
-from math import fsum
+from math import fsum, isfinite
 from pathlib import Path
 import random
 from statistics import mean, median, quantiles
@@ -34,11 +34,15 @@ def read_batch(manifest_path, runs_path):
         if sorted(parse_variant(name)) != sorted(atoms):
             raise ValueError(f"manifest atoms for {name!r} disagree with the variant grammar")
     timeout = float(manifest["timeout_seconds"])
+    if not isfinite(timeout) or timeout <= 0:
+        raise ValueError("manifest timeout must be finite and positive")
     seeds = manifest["seeds"]
     with open(runs_path, newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     runs = {}
     for row in rows:
+        if None in row or None in row.values():
+            raise ValueError("CSV row length differs from header")
         key = (row["variant"], int(row["seed"]))
         if key in runs:
             raise ValueError(f"duplicate run {key}")
@@ -58,6 +62,8 @@ def read_batch(manifest_path, runs_path):
         if row["mapping_sha256"] != manifest["mapping_sha256"]:
             raise ValueError(f"run {key} used a different mapping")
         row["seconds"] = float(row["solver_seconds"])
+        if not isfinite(row["seconds"]) or row["seconds"] < 0:
+            raise ValueError(f"run {key} has invalid solver_seconds")
         row["success"] = row["status"] == "SAT" and row["seconds"] <= timeout
         row["par2"] = row["seconds"] if row["success"] else 2 * timeout
         runs[key] = row
@@ -79,6 +85,23 @@ def bootstrap_ci(values):
     return cuts[0], cuts[-1]
 
 
+def variant_statistics(rows):
+    counts = Counter(r["status"] for r in rows)
+    wins = [r for r in rows if r["success"]]
+    conflicts = [int(r["conflicts"]) for r in rows if r["conflicts"]]
+    return dict(
+        n=len(rows),
+        statuses={s: counts[s] for s in STATUSES},
+        successes=len(wins),
+        par2_seconds=mean(r["par2"] for r in rows),
+        median_seconds=median(r["seconds"] for r in wins) if wins else None,
+        median_conflicts=median(conflicts) if conflicts else None,
+        conflicts_n=len(conflicts),
+        full_table1=sum(r["table1_match"] == "yes" for r in wins),
+        delta_w_patterns=len({r["delta_w"] for r in wins}),
+    )
+
+
 def variant_table(manifest, runs, timeout):
     lines = [
         "| Variant | Atoms | SAT / UNSAT / UNKNOWN / TIMEOUT | Success | Mean PAR2 (s) | Median success (s) "
@@ -86,29 +109,31 @@ def variant_table(manifest, runs, timeout):
         "|---|---:|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, atoms in manifest["variants"].items():
-        rows = [runs[name, s] for s in manifest["seeds"]]
-        counts = Counter(r["status"] for r in rows)
-        wins = [r for r in rows if r["success"]]
-        conflicts = [int(r["conflicts"]) for r in rows if r["conflicts"]]
-        full = sum(r["table1_match"] == "yes" for r in wins)
-        patterns = len({r["delta_w"] for r in wins})
+        stats = variant_statistics([runs[name, s] for s in manifest["seeds"]])
+        statuses = " / ".join(str(stats["statuses"][s]) for s in STATUSES)
+        wins = stats["successes"]
+        full = stats["full_table1"]
         lines.append(
-            f"| `{name}` | {len(atoms)} | {' / '.join(str(counts[s]) for s in STATUSES)} "
-            f"| {len(wins)}/{len(rows)} | {fmt(mean(r['par2'] for r in rows))} "
-            f"| {fmt(median(r['seconds'] for r in wins) if wins else None)} "
-            f"| {fmt(median(conflicts), 1) if conflicts else '—'} ({len(conflicts)}) "
-            f"| {f'{full}/{len(wins)}' if wins else '—'} | {patterns if wins else '—'} |")
+            f"| `{name}` | {len(atoms)} | {statuses} "
+            f"| {wins}/{stats['n']} | {fmt(stats['par2_seconds'])} "
+            f"| {fmt(stats['median_seconds'])} "
+            f"| {fmt(stats['median_conflicts'], 1)} ({stats['conflicts_n']}) "
+            f"| {f'{full}/{wins}' if wins else '—'} | {stats['delta_w_patterns'] if wins else '—'} |")
     late = sum(r["status"] == "SAT" and not r["success"] for r in runs.values())
     if late:
         lines.append(f"\n{late} SAT results finished after the timeout and count as failures.")
     return "\n".join(lines)
 
 
+def deviation_counts(paths):
+    return Counter(cell for path in paths for cell in path)
+
+
 def deviation_table(manifest, runs):
     lines = ["| Variant | Successes | Deviating cells (count of successes) |", "|---|---:|---|"]
     for name in manifest["variants"]:
         wins = [runs[name, s] for s in manifest["seeds"] if runs[name, s]["success"]]
-        cells = Counter(cell for r in wins for cell in parse_deviations(r["deviations"]))
+        cells = deviation_counts(parse_deviations(r["deviations"]) for r in wins)
         order = {c: i for i, c in enumerate(COLUMNS)}
         text = ", ".join(f"Δ{c}{t}: {n}" for (c, t), n in
                          sorted(cells.items(), key=lambda item: (item[0][1], order[item[0][0]])))
@@ -116,20 +141,38 @@ def deviation_table(manifest, runs):
     return "\n".join(lines)
 
 
-def contrast_table(manifest, runs, timeout):
+def contrast_statistics(manifest, runs):
+    seeds = manifest["seeds"]
+    contrasts = []
+    for before, after in manifest["contrasts"]:
+        diffs = [runs[after, s]["par2"] - runs[before, s]["par2"] for s in seeds]
+        success = 100 * mean(runs[after, s]["success"] - runs[before, s]["success"] for s in seeds)
+        counts = Counter("lower" if d < 0 else "higher" if d > 0 else "tied" for d in diffs)
+        contrasts.append(dict(
+            before=before, after=after, success_delta_pp=success, par2_delta_mean=mean(diffs),
+            par2_ci95=list(bootstrap_ci(diffs)), counts={k: counts[k] for k in ("lower", "higher", "tied")},
+        ))
+    return contrasts
+
+
+def contrast_table(manifest, runs, timeout, *, contrasts=None):
     lines = [
         "| Change | Success Δ (pp) | Mean PAR2 Δ (s) | 95% paired interval (s) | lower / higher / tied |",
         "|---|---:|---:|---:|---:|",
     ]
-    seeds = manifest["seeds"]
-    for before, after in manifest["contrasts"]:
-        diffs = [runs[after, s]["par2"] - runs[before, s]["par2"] for s in seeds]
-        success = 100 * mean(runs[after, s]["success"] - runs[before, s]["success"] for s in seeds)
-        low, high = bootstrap_ci(diffs)
-        counts = Counter("lower" if d < 0 else "higher" if d > 0 else "tied" for d in diffs)
-        lines.append(f"| `{before}` → `{after}` | {success:+.1f} | {mean(diffs):+.3f} "
-                     f"| [{low:+.3f}, {high:+.3f}] | {counts['lower']} / {counts['higher']} / {counts['tied']} |")
+    if contrasts is None:
+        contrasts = contrast_statistics(manifest, runs)
+    for row in contrasts:
+        low, high = row["par2_ci95"]
+        counts = row["counts"]
+        lines.append(f"| `{row['before']}` → `{row['after']}` | {row['success_delta_pp']:+.1f} "
+                     f"| {row['par2_delta_mean']:+.3f} | [{low:+.3f}, {high:+.3f}] "
+                     f"| {counts['lower']} / {counts['higher']} / {counts['tied']} |")
     return "\n".join(lines)
+
+
+def control_rank(par2, c, controls):
+    return 1 + sum(par2[n] < par2[c] for n in controls), 1 + sum(par2[n] == par2[c] for n in controls)
 
 
 def control_section(manifest, runs):
@@ -145,8 +188,7 @@ def control_section(manifest, runs):
         wins = {n: sum(runs[n, s]["success"] for s in seeds) for n in names}
         c, controls = names[0], names[1:]
         values = sorted(par2[n] for n in controls)
-        rank = 1 + sum(par2[n] < par2[c] for n in controls)
-        tied = sum(par2[n] == par2[c] for n in names)
+        rank, tied = control_rank(par2, c, controls)
         rank_label = f"{rank} of {len(names)}"
         if tied > 1:
             rank_label += f" ({tied} tied)"
@@ -157,19 +199,23 @@ def control_section(manifest, runs):
     return "\n".join(lines)
 
 
+def rule_statistics(name, rows):
+    records = [(parse_deviations(r["deviations"]), (r["group_c_m1_flags"], r["group_c_m2_flags"]),
+                f"{name} seed {r['seed']}") for r in rows if r["success"]]
+    return w5_table(records)
+
+
 def rule_section(manifest, runs):
     parts = []
     for name in manifest["rule_variants"]:
         rows = [runs[name, s] for s in manifest["seeds"]]
-        records = [(parse_deviations(r["deviations"]), (r["group_c_m1_flags"], r["group_c_m2_flags"]),
-                    f"{name} seed {r['seed']}") for r in rows if r["success"]]
-        counts, counterexamples = w5_table(records)
+        counts, counterexamples = rule_statistics(name, rows)
         parts.append(f"### `{name}`\n\n" + format_w5_table(
             counts, counterexamples, timeouts=sum(not r["success"] for r in rows)))
     return "\n\n".join(parts)
 
 
-def report(manifest, runs, timeout):
+def report(manifest, runs, timeout, *, contrasts=None):
     env = manifest["environment"]
     seeds = manifest["seeds"]
     seed_label = ", ".join(map(str, seeds))
@@ -187,7 +233,7 @@ def report(manifest, runs, timeout):
         "that reported statistics, so timed-out runs contribute counts truncated by the timeout.",
     ]
     if manifest["contrasts"]:
-        sections.append("## Paired contrasts\n\n" + contrast_table(manifest, runs, timeout)
+        sections.append("## Paired contrasts\n\n" + contrast_table(manifest, runs, timeout, contrasts=contrasts)
                         + f"\n\nPercentile bootstrap over seeds (seed {BOOTSTRAP_SEED}, {RESAMPLES} "
                         "resamples), post hoc, no multiple-comparison correction: the intervals describe "
                         "seed variation on one CNF instance and are not evidence of significance.")

@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
 });
@@ -30,6 +30,587 @@ try {
     await p.waitForSelector("article table");
     await p.waitForTimeout(250);
   };
+  const followOverview = await browser.newPage();
+  followOverview.setDefaultTimeout(7000);
+  followOverview.on("pageerror", (e) => errors.push(e.message));
+  followOverview.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("Failed to load resource"))
+      errors.push(m.text());
+  });
+  const overviewRequests = [];
+  followOverview.on("request", (request) =>
+    overviewRequests.push(request.url()),
+  );
+  await followOverview.goto(url + "#followups");
+  await followOverview
+    .getByRole("heading", { name: "Follow-up Trials", level: 1, exact: true })
+    .waitFor();
+  await followOverview
+    .getByRole("heading", {
+      name: "Exploratory measurements · All 4 batches",
+      level: 2,
+      exact: true,
+    })
+    .waitFor();
+  await followOverview
+    .getByRole("heading", {
+      name: "Exploratory batches",
+      level: 2,
+      exact: true,
+    })
+    .waitFor();
+  assert(
+    !overviewRequests.some((request) =>
+      /\/data\/(pilot|formal)\//.test(request),
+    ),
+  );
+  assert.deepEqual(
+    overviewRequests
+      .filter((r) => r.includes("/data/followups/"))
+      .map((r) => r.split("/").at(-1))
+      .sort(),
+    ["index.json"],
+  );
+  assert.deepEqual(
+    await followOverview.locator(".followup-tabs a").allTextContents(),
+    ["Overview", "W5 Holdout", "B Decomposition", "C Context", "C Random"],
+  );
+  assert.equal(
+    await followOverview
+      .locator(".followup-tabs a[aria-current=page]")
+      .textContent(),
+    "Overview",
+  );
+  const overviewPanel = followOverview
+    .locator("article.followups section")
+    .first();
+  assert.deepEqual(
+    await overviewPanel.locator(".stats strong").allTextContents(),
+    ["7,100", "6,038", "1,062", "64"],
+  );
+  const expectedBatches = [
+    {
+      plan: "w5-holdout",
+      title: "W5 Holdout",
+      variants: "1 variant",
+      stats: ["100", "100", "0", "0"],
+      href: "#followups?plan=w5-holdout",
+    },
+    {
+      plan: "b-decomposition",
+      title: "B Decomposition",
+      variants: "10 variants",
+      stats: ["1,000", "995", "5", "12"],
+      href: "#followups?plan=b-decomposition",
+    },
+    {
+      plan: "c-context",
+      title: "C Context",
+      variants: "32 variants",
+      stats: ["3,200", "2,749", "451", "28"],
+      href: "#followups?plan=c-context&bg=none",
+    },
+    {
+      plan: "c-random",
+      title: "C Random",
+      variants: "28 variants",
+      stats: ["2,800", "2,194", "606", "24"],
+      href: "#followups?plan=c-random&bg=none",
+    },
+  ];
+  assert.equal(await followOverview.locator(".followup-card").count(), 4);
+  for (const [i, item] of expectedBatches.entries()) {
+    const card = followOverview.locator(".followup-card").nth(i);
+    assert.equal(await card.getAttribute("href"), item.href);
+    assert.equal(await card.locator("h3").textContent(), item.title);
+    assert.equal(
+      await card.locator(".followup-card-variants").textContent(),
+      item.variants,
+    );
+    assert.deepEqual(
+      await card.locator(".followup-card-stats strong").allTextContents(),
+      item.stats,
+    );
+  }
+  await followOverview.close();
+
+  const follow = await browser.newPage();
+  follow.setDefaultTimeout(7000);
+  follow.on("pageerror", (e) => errors.push(e.message));
+  follow.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("Failed to load resource"))
+      errors.push(m.text());
+  });
+  const requests = [];
+  follow.on("request", (request) => requests.push(request.url()));
+  const plan = (name) =>
+    follow.locator(".followup-tabs").getByRole("link", { name, exact: true });
+  const background = (name) =>
+    follow.getByRole("button", { name, exact: true });
+  const pair = (name) => follow.getByRole("button", { name, exact: true });
+  const assertBatchStats = async (title, expectedStats, variantText) => {
+    const panel = follow.locator("article.followups section").filter({
+      has: follow.getByRole("heading", {
+        name: "Batch measurements · " + title,
+        level: 2,
+        exact: true,
+      }),
+    });
+    await panel.waitFor();
+    assert.deepEqual(
+      await panel.locator(".stats strong").allTextContents(),
+      expectedStats,
+    );
+    const panelText = await panel.textContent();
+    assert(panelText.includes(variantText), title + " variant scope");
+    assert(
+      !panelText.includes("7,100"),
+      title + " should not show all-batch total",
+    );
+  };
+  await follow.goto(url + "#followups?plan=c-context&bg=A%2BB");
+  await follow.getByRole("heading", { name: "Follow-up Trials" }).waitFor();
+  await follow.getByRole("heading", { name: "C Context · A+B" }).waitFor();
+  await follow.getByRole("heading", { name: "Paired contrasts" }).waitFor();
+  await assertBatchStats(
+    "C Context",
+    ["3,200", "2,749", "451", "28"],
+    "32 variants",
+  );
+  assert.equal(await background("A+B").getAttribute("aria-pressed"), "true");
+  const conformity = follow.locator("section").filter({
+    has: follow.getByRole("heading", {
+      name: "Conformity by Table 2 step",
+      exact: true,
+    }),
+  });
+  assert.deepEqual(
+    await conformity
+      .getByRole("row")
+      .filter({
+        has: follow.getByRole("rowheader", { name: "A+B", exact: true }),
+      })
+      .getByRole("cell")
+      .allTextContents(),
+    [
+      "100",
+      "100/100",
+      "40/100",
+      "100/100",
+      "100/100",
+      "10/100",
+      "100/100",
+      "100/100",
+    ],
+  );
+  await follow
+    .getByRole("heading", { name: "Group C conformity", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", { name: "Conflicts and solving time", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", { name: "Cumulative success", exact: true })
+    .waitFor();
+  await follow.getByLabel("Variant", { exact: true }).selectOption("A+B+C");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · A+B+C", exact: true })
+    .waitFor();
+  // The three time-scaled charts are fixed on log axes and each says so.
+  for (const heading of [
+    "Runtime of verified collisions",
+    "Cumulative success",
+    "Conflicts and solving time",
+  ]) {
+    const section = follow.locator("section").filter({
+      has: follow.getByRole("heading", { name: heading, exact: true }),
+    });
+    assert(/log₁₀/i.test(await section.textContent()), heading);
+  }
+  assert.equal(
+    await follow.getByRole("button", { name: "Linear", exact: true }).count(),
+    0,
+  );
+  assert(!requests.some((request) => /\/data\/(pilot|formal)\//.test(request)));
+  assert.deepEqual(
+    requests
+      .filter((r) => r.includes("/data/followups/"))
+      .map((r) => r.split("/").at(-1))
+      .sort(),
+    ["c-context.json", "index.json"],
+  );
+  await follow.goto(url + "#followups?plan=c-context&bg=A+B");
+  await follow.waitForURL(/bg=A%2BB$/);
+  await follow.getByRole("heading", { name: "C Context · A+B" }).waitFor();
+  for (const invalidHash of [
+    "#followups?plan=c-context&bg=bad",
+    "#followups?plan=unknown&bg=B",
+    "#followups?foo=bar",
+  ]) {
+    await follow.goto(url + invalidHash);
+    await follow.waitForURL(/#followups$/);
+    await follow
+      .getByRole("heading", {
+        name: "Exploratory measurements · All 4 batches",
+        level: 2,
+        exact: true,
+      })
+      .waitFor();
+  }
+  const w5Card = follow.locator(".followup-card").filter({
+    has: follow.getByRole("heading", { name: "W5 Holdout", exact: true }),
+  });
+  await w5Card.focus();
+  await follow.keyboard.press("Enter");
+  await follow.waitForURL(/#followups\?plan=w5-holdout$/);
+  await assertBatchStats("W5 Holdout", ["100", "100", "0", "0"], "1 variant");
+  const full = follow.getByRole("row", {
+    name: "Full Table 1 34 34 18",
+    exact: true,
+  });
+  const copies = follow.getByRole("row", {
+    name: "Only Δe4 and copies deviate 66 0 0",
+    exact: true,
+  });
+  await full.waitFor();
+  await copies.waitFor();
+
+  await follow.route(
+    "**/followups/b-decomposition.json",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  await plan("B Decomposition").click();
+  await follow.getByRole("status").waitFor();
+  await follow.getByRole("alert").waitFor();
+  await follow.getByRole("button", { name: "Retry", exact: true }).click();
+  await assertBatchStats(
+    "B Decomposition",
+    ["1,000", "995", "5", "12"],
+    "10 variants",
+  );
+  await follow
+    .getByRole("heading", { name: "Splitting Group B", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", {
+      name: "Adding one schedule difference",
+      exact: true,
+    })
+    .waitFor();
+  await follow
+    .getByRole("button", { name: "Median conflicts", exact: true })
+    .click();
+  assert.equal(
+    await follow
+      .getByRole("button", { name: "Median conflicts", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await pair("B → B+W6").focus();
+  await follow.keyboard.press("Enter");
+  await follow
+    .getByRole("heading", { name: "By seed · B → B+W6", exact: true })
+    .waitFor();
+
+  await follow.getByRole("button", { name: "繁中", exact: true }).click();
+  await follow
+    .getByRole("heading", { name: "逐種子 · B → B+W6", exact: true })
+    .waitFor();
+  assert.equal(await pair("B → B+W6").getAttribute("aria-expanded"), "true");
+  await follow.getByRole("button", { name: "EN", exact: true }).click();
+
+  await plan("C Context").click();
+  await assertBatchStats(
+    "C Context",
+    ["3,200", "2,749", "451", "28"],
+    "32 variants",
+  );
+  await background("A").click();
+  await follow.getByRole("heading", { name: "C Context · A" }).waitFor();
+  const cs4 = follow.getByRole("row").filter({
+    has: follow.getByRole("rowheader", { name: "A+Cs4", exact: true }),
+  });
+  await cs4.getByRole("cell", { name: "22/99", exact: true }).first().waitFor();
+  await background("B").click();
+  await follow
+    .getByRole("heading", { name: "W4–W8 deviations", exact: true })
+    .waitFor();
+  const deviations = follow.locator("section").filter({
+    has: follow.getByRole("heading", { name: "W4–W8 deviations", exact: true }),
+  });
+  for (const [variant, column] of [
+    ["B+Cs4", 0],
+    ["B+Cs5", 1],
+    ["B+Cs7", 3],
+  ]) {
+    const row = deviations.getByRole("row").filter({
+      has: follow.getByRole("rowheader", { name: variant, exact: true }),
+    });
+    assert.equal(
+      await row.getByRole("cell").nth(column).textContent(),
+      "0/100",
+    );
+  }
+
+  await plan("C Random").click();
+  await assertBatchStats(
+    "C Random",
+    ["2,800", "2,194", "606", "24"],
+    "28 variants",
+  );
+  await follow.getByText(/All six variants timed out/).waitFor();
+  // A variant with nothing to draw keeps its picker, so the next one stays reachable.
+  const variantPicker = follow.getByLabel("Variant", { exact: true });
+  await variantPicker.selectOption("C");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · C", exact: true })
+    .waitFor();
+  await follow
+    .getByText("No verified collisions (0). Every run timed out.", {
+      exact: true,
+    })
+    .waitFor();
+  await variantPicker.selectOption("none");
+  await follow
+    .getByRole("heading", { name: "Table 1 deviations · none", exact: true })
+    .waitFor();
+  await follow.getByText(/five matched controls/i).waitFor();
+  await follow
+    .getByText(/known literature collisions/i)
+    .first()
+    .waitFor();
+  await follow.getByText(/rank is descriptive/i).waitFor();
+  await pair("none → C").click();
+  const bothTimeout = follow.getByRole("row", { name: /^300 / });
+  await bothTimeout.getByRole("cell", { name: "0.000", exact: true }).waitFor();
+  assert.equal(
+    await bothTimeout
+      .getByRole("cell", { name: "TIMEOUT · penalty", exact: true })
+      .count(),
+    2,
+  );
+  await background("A+B").click();
+  await follow.getByRole("heading", { name: "C Random · A+B" }).waitFor();
+  const crossZero = follow
+    .getByRole("row")
+    .filter({ has: pair("A+B → A+B+R2") });
+  await crossZero
+    .getByRole("cell", { name: /\[−[\d.]+, \+[\d.]+\]/ })
+    .waitFor();
+
+  await plan("Overview").click();
+  await follow.waitForURL(/#followups$/);
+  await follow
+    .getByRole("heading", {
+      name: "Exploratory measurements · All 4 batches",
+      level: 2,
+      exact: true,
+    })
+    .waitFor();
+
+  const legacy = "#differential?phase=pilot&config=010&seed=3";
+  await follow.goto(url + legacy);
+  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.waitForURL(/#followups$/);
+  await follow.goBack();
+  assert(follow.url().endsWith(legacy));
+  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.waitForURL(/#followups$/);
+  await follow
+    .locator(".followup-card")
+    .filter({
+      has: follow.getByRole("heading", { name: "W5 Holdout", exact: true }),
+    })
+    .click();
+  await follow.waitForURL(/#followups\?plan=w5-holdout$/);
+  await follow.goBack();
+  await follow.waitForURL(/#followups$/);
+  await follow.goBack();
+  assert(follow.url().endsWith(legacy));
+  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow
+    .getByRole("link", { name: "Differential Explorer", exact: true })
+    .click();
+  await follow.waitForURL((value) => value.hash === legacy);
+  await follow.goto(url + "#followups?plan=c-random&bg=A%2BB");
+  const followupArticle = follow.locator("article.followups");
+  await followupArticle
+    .getByRole("heading", { name: "C Random · A+B", level: 2, exact: true })
+    .waitFor();
+  const forest = followupArticle.locator("section").filter({
+    has: follow.getByRole("heading", {
+      name: "Paired ΔPAR2 and 95% intervals",
+      exact: true,
+    }),
+  });
+  const followupExport = forest.getByLabel(
+    "Export Paired ΔPAR2 and 95% intervals",
+    { exact: true },
+  );
+  for (const format of ["svg", "png", "json"]) {
+    const pending = follow.waitForEvent("download");
+    await followupExport.selectOption(format);
+    const file = await pending;
+    assert(file.suggestedFilename().startsWith("followup-c-random-"));
+    assert(file.suggestedFilename().endsWith("." + format));
+    if (format === "json") {
+      const payload = JSON.parse(await readFile(await file.path(), "utf8"));
+      assert.equal(payload.scope, "followup");
+      assert.equal(payload.plan, "c-random");
+      assert.equal(payload.background, "A+B");
+      assert.deepEqual(
+        payload.seeds,
+        Array.from({ length: 100 }, (_, i) => 201 + i),
+      );
+      assert(!Object.hasOwn(payload, "phase"));
+    }
+  }
+
+  for (const width of [1440, 390]) {
+    await follow.setViewportSize({ width, height: 920 });
+    for (const [theme, lang, heading] of [
+      ["dark", "en", "Follow-up Trials"],
+      ["light", "zh-Hant", "附加探索實驗"],
+    ]) {
+      for (const [name, hash, enTitle, zhTitle] of [
+        ["overview", "#followups", "Exploratory batches", "探索批次"],
+        [
+          "w5-holdout",
+          "#followups?plan=w5-holdout",
+          "W5 Holdout",
+          "W5 保留驗證",
+        ],
+        [
+          "b-decomposition",
+          "#followups?plan=b-decomposition",
+          "B Decomposition",
+          "B 拆解",
+        ],
+        [
+          "c-context",
+          "#followups?plan=c-context&bg=A%2BB",
+          "C Context · A+B",
+          "C 背景比較 · A+B",
+        ],
+        [
+          "c-random",
+          "#followups?plan=c-random&bg=A%2BB",
+          "C Random · A+B",
+          "C 隨機對照 · A+B",
+        ],
+      ]) {
+        await follow.goto(url + hash);
+        const html = follow.locator("html");
+        if ((await html.getAttribute("lang")) !== lang)
+          await follow
+            .getByRole("button", {
+              name: lang === "en" ? "EN" : "繁中",
+              exact: true,
+            })
+            .click();
+        if ((await html.getAttribute("data-theme")) !== theme)
+          await follow.getByRole("button", { name: /^(Theme|主題)$/ }).click();
+        await followupArticle
+          .getByRole("heading", { name: heading, level: 1, exact: true })
+          .waitFor();
+        await followupArticle
+          .getByRole("heading", {
+            name: lang === "en" ? enTitle : zhTitle,
+            level: 2,
+            exact: true,
+          })
+          .waitFor();
+        if (name === "overview") {
+          const cards = followupArticle.locator(".followup-card");
+          assert.equal(await cards.count(), 4);
+          const boxes = await cards.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const rect = node.getBoundingClientRect();
+              return { top: rect.top, left: rect.left, right: rect.right };
+            }),
+          );
+          if (width === 1440) {
+            assert(
+              boxes.every((box) => Math.abs(box.top - boxes[0].top) <= 2),
+              "Overview cards should align in 4 columns at 1440 px",
+            );
+            assert(
+              boxes.every((box, i) => i === 0 || box.left > boxes[i - 1].right),
+              "Overview cards should not overlap horizontally at 1440 px",
+            );
+          } else {
+            assert(
+              boxes.every(
+                (box, i) => i === 0 || box.top > boxes[i - 1].top + 20,
+              ),
+              "Overview cards should stack naturally at 390 px",
+            );
+          }
+          await cards.first().focus();
+          await follow.keyboard.press("Tab");
+          await follow.keyboard.press("Shift+Tab");
+          assert.equal(
+            await cards
+              .first()
+              .evaluate((link) => getComputedStyle(link).outlineStyle),
+            "solid",
+          );
+        } else {
+          await followupArticle.locator("[role=img] svg").first().waitFor();
+        }
+        const currentTab = follow.locator(
+          ".followup-tabs a[aria-current=page]",
+        );
+        await currentTab.focus();
+        await follow.keyboard.press("Tab");
+        await follow.keyboard.press("Shift+Tab");
+        assert.equal(
+          await currentTab.evaluate(
+            (link) => getComputedStyle(link).outlineStyle,
+          ),
+          "solid",
+        );
+        assert(
+          await follow.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          name + " " + width,
+        );
+        if (name === "w5-holdout" && width === 390 && lang === "en") {
+          const plot = follow.getByRole("img", { name: /Frozen W5 rule/ });
+          const fits = await plot.evaluate((element) => {
+            const bounds = element.parentElement.getBoundingClientRect();
+            const text = [...element.querySelectorAll("svg text")];
+            const box = (label) =>
+              text
+                .find((node) => node.textContent === label)
+                .getBoundingClientRect();
+            const categories = ["Full path", "Δe4 only", "Other"].map(box);
+            return (
+              categories.every(
+                (rect, i) =>
+                  rect.left >= bounds.left &&
+                  rect.right <= (categories[i + 1]?.left ?? bounds.right),
+              ) && box("Pass 9").right <= bounds.right
+            );
+          });
+          assert(fits, "W5 chart labels fit at 390 px");
+        }
+        await follow.screenshot({
+          path:
+            "screenshots/followup-" + name + "-" + theme + "-" + width + ".png",
+          fullPage: true,
+        });
+      }
+    }
+  }
+
+  await follow.close();
+
   for (const mobile of [false, true]) {
     await p.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 920 },

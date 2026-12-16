@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 
 ## Current Phase
 
@@ -58,11 +58,12 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Verify the [offline dashboard data](../dashboard/README.md) against both reports and all 721 archived collisions (Task 2a)
 - [x] Build and locally verify the bilingual static dashboard for performance, factorial effects, differential traces, solver behavior and run exploration (Tasks 2b–2d)
 - [x] Add the GitHub Pages build and deployment workflow. Live publication remains unverified.
+- [x] Add the bilingual Follow-up Trials dashboard for all four exploratory batches. Regenerated the archive reports exactly and locally verified the static build, deep links, paired views and scoped exports in Chrome.
 - [ ] Collect and analyze experimental results
 - [x] Implement the exploratory follow-up tooling motivated by the formal results ([follow-up design](FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
 - [x] Analyze the step-4 carries of all 400 formal collisions with Group A ([step-4 carry analysis](experiments/formal/step4_carry.md))
 - [x] Add matched random controls for Group C and the `c-random` plan: same form and words as each C condition, another bit index where all four known messages agree, five reproducible sets
-- [ ] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results
+- [x] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results ([observation report](FOLLOWUP_OBSERVATION_REPORT.md); archives in [experiments/followups](experiments/followups/))
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 

@@ -6,12 +6,14 @@ import {
   ScatterChart,
   BoxplotChart,
   HeatmapChart,
+  CustomChart,
 } from "echarts/charts";
 import {
   GridComponent,
   LegendComponent,
   TooltipComponent,
   VisualMapComponent,
+  MarkLineComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import { css, download, useApp } from "./shared";
@@ -21,10 +23,12 @@ ec.use([
   ScatterChart,
   BoxplotChart,
   HeatmapChart,
+  CustomChart,
   GridComponent,
   LegendComponent,
   TooltipComponent,
   VisualMapComponent,
+  MarkLineComponent,
   SVGRenderer,
 ]);
 export const cat = (data: (string | number)[]) => ({
@@ -52,6 +56,7 @@ export function Chart({
   click,
   min = 0,
   data,
+  exportMeta,
 }: {
   title: string;
   note: string;
@@ -60,6 +65,7 @@ export function Chart({
   click?: (value: number[]) => void;
   min?: number;
   data?: unknown;
+  exportMeta?: { prefix: string; meta: Record<string, unknown> };
 }) {
   const { theme, t, phase } = useApp();
   const ref = useRef<HTMLDivElement>(null),
@@ -127,14 +133,14 @@ export function Chart({
   }, [option, theme, click]);
   function save(ext: string) {
     const svg = chart.current!.renderToSVGString(),
-      file = phase + "-" + title + "." + ext;
+      file = (exportMeta?.prefix ?? phase) + "-" + title + "." + ext;
     if (ext === "svg") return download(file, svg, "image/svg+xml");
     if (ext === "json")
       return download(
         file,
         JSON.stringify(
           {
-            phase,
+            ...(exportMeta?.meta ?? { phase }),
             title,
             note,
             data: data ?? option.series,

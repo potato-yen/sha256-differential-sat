@@ -478,3 +478,109 @@ aside {
 .simple-effect:has([aria-pressed="true"]) {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
+
+.followup-header {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.followup-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.followup-tabs a {
+  padding: 8px 12px;
+}
+.followup-group,
+.followup-pair {
+  display: grid;
+  gap: 12px;
+}
+.followup-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.followup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+}
+.followup-card:hover {
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.followup-card h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.followup-card p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.followup-card-variants {
+  font: 12px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.followup-card-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.followup-card-stats strong {
+  font: 500 18px/1.35 var(--mono);
+  color: var(--text);
+}
+.followup-card-stats div:nth-child(2) strong {
+  color: var(--ok);
+}
+.followup-card-action {
+  padding-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.followup-card:hover .followup-card-action {
+  text-decoration: underline;
+}
+@media (max-width: 1150px) {
+  .followup-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .followup-cards {
+    grid-template-columns: 1fr;
+  }
+}
+.followup-pair > .scroll {
+  max-height: 24rem;
+}
+.followup-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.followups th[scope="row"] {
+  color: var(--text);
+  font: inherit;
+}
+.followups tr:last-child th[scope="row"] {
+  border: 0;
+}

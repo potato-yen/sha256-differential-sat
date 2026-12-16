@@ -68,13 +68,20 @@ on entry.
 [Follow-up archives](../docs/experiments/followups)
 
 - `followups/index.json` contains the total trial, result status and contrast
-  counts, common manifest settings, bootstrap parameters and summaries for
-  the four batches.
+  counts, common manifest settings, bootstrap parameters, the Table 2 step
+  behind each of the 32 Group C conditions and summaries for the four batches.
 - `followups/{plan}.json` contains the batch metadata, ordered variants,
   64 manifest contrasts across the four files, applicable control groups
-  and W5 rule counts. Each variant's PAR2, status and success arrays align
-  with that batch's seed array. The payloads use `scope: "followup"` and
-  omit collision messages. Chart exports use `followup-{plan}-` filenames.
+  and W5 rule counts. Each variant's PAR2, conflict, status and success arrays
+  align with that batch's seed array; conflicts are null where a run reported
+  none and are truncated by the timeout where it did. The payloads use
+  `scope: "followup"` and omit collision messages. Chart exports use
+  `followup-{plan}-` filenames.
+- `group_c_satisfied` counts the verified collisions whose two messages both
+  satisfy each Group C condition, individually and per Table 2 step, where a
+  step counts only when every condition it lists holds. Variants whose CNF
+  never contained those clauses are counted the same way, so the counts are
+  sample observations rather than established logical implications.
 - Each contrast pairs seeds within one batch and reports after minus before.
   Success differences are in percentage points. Mean ΔPAR2 and its 95%
   percentile interval are in seconds. The interval uses 5,000 paired

@@ -17,6 +17,7 @@ import {
   Runs,
   Picks,
   Scale,
+  box,
 } from "./shared";
 import { Pair } from "./factorial";
 type Props = { s: Summary };
@@ -254,15 +255,6 @@ export function Overview({ s }: Props) {
       </Panel>
     </>
   );
-}
-function box(xs: number[]) {
-  if (!xs.length) return "-";
-  const q = (p: number) => {
-    const i = p * (xs.length - 1),
-      a = Math.floor(i);
-    return xs[a] + (xs[Math.ceil(i)] - xs[a]) * (i - a);
-  };
-  return [q(0), q(0.25), q(0.5), q(0.75), q(1)];
 }
 export function Performance({ s }: Props) {
   const [list, set] = useState(masks),

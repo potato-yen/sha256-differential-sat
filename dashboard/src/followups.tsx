@@ -4,7 +4,9 @@ import { Chart, axis, cat, dot } from "./chart";
 import {
   Load,
   Panel,
+  Scale,
   Table,
+  box,
   css,
   fmt,
   github,
@@ -622,6 +624,7 @@ function W5({ batch, steps }: { batch: FollowupBatch; steps: number[] }) {
           {t("Unclassified", "未分類")} {rule.unclassified}
         </p>
       </Panel>
+      <Runtime chart={{ batch }} names={batch.variant_order} />
       <Conflicts chart={{ batch }} names={batch.variant_order} />
       <GroupCConformity
         chart={{ batch }}
@@ -706,6 +709,126 @@ const subsetLabels = ["Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9", "Cs10"];
 // The configuration palette of the formal pages, reused as categorical variant colours.
 const variantColor = (index: number) => css("c" + masks[index % masks.length]);
 
+/** Ascending solving times of the verified collisions, which PAR2 reports unpenalised. */
+function successSeconds(variant: Variant, seeds: number[]) {
+  return seeds
+    .flatMap((_, i) =>
+      variant.success_by_seed[i] ? [variant.par2_by_seed[i]] : [],
+    )
+    .sort((a, b) => a - b);
+}
+
+function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
+  const { t } = useApp();
+  // Variants of one batch span orders of magnitude, so start on the log scale.
+  const [log, scale] = useState(true);
+  const { batch } = chart;
+  const { seeds, timeout_seconds } = batch.meta;
+  const series = names.map((name) => ({
+    name,
+    seconds: successSeconds(batch.variants[name], seeds),
+  }));
+  const counts = series
+    .map(({ name, seconds }) => name + " " + seconds.length)
+    .join(" / ");
+  const spread = t("Runtime of verified collisions", "驗證成功的求解時間");
+  const reached = t("Cumulative success", "累積成功率");
+  const times = series.flatMap(({ seconds }) => seconds);
+  if (!times.length)
+    return (
+      <Panel title={spread}>
+        <p>
+          {t(
+            "No verified collisions (0). Every run reached the time limit.",
+            "無驗證成功的碰撞（0）。所有試次皆達時限。",
+          )}
+        </p>
+      </Panel>
+    );
+  const fastest = Math.min(...times);
+  return (
+    <div className="followup-group">
+      <Scale log={log} set={scale} />
+      <div className="grid">
+        <Chart
+          title={spread}
+          note={
+            t(
+              "Min · Q1 · median · Q3 · max, inclusive quantiles. Timed-out runs are left out.",
+              "最小值、Q1、中位數、Q3、最大值，含端點分位數。不含逾時試次。",
+            ) +
+            (log ? " log₁₀" : "") +
+            " n = " +
+            counts
+          }
+          exportMeta={exportMeta(chart)}
+          data={series}
+          min={Math.max(430, names.length * 100)}
+          height={290}
+          option={{
+            xAxis: cat(names),
+            yAxis: axis("s", log),
+            series: [
+              {
+                type: "boxplot",
+                data: series.map(({ seconds }, i) => ({
+                  value: box(seconds),
+                  itemStyle: {
+                    color: variantColor(i),
+                    borderColor: variantColor(i),
+                  },
+                })),
+              },
+            ],
+          }}
+        />
+        <Chart
+          title={reached}
+          note={
+            t(
+              "Share of the seeds with a verified collision by each elapsed second, over the whole time limit.",
+              "在時限內各經過秒數前已取得驗證碰撞的種子佔比。",
+            ) +
+            " n = " +
+            seeds.length +
+            " · " +
+            timeout_seconds +
+            " s" +
+            (log ? " · log₁₀" : "")
+          }
+          exportMeta={exportMeta(chart)}
+          data={series}
+          min={430}
+          height={290}
+          option={{
+            grid: { top: 48 },
+            legend: { type: "scroll" },
+            xAxis: {
+              ...axis("s", log),
+              min: log ? undefined : 0,
+              max: timeout_seconds,
+            },
+            yAxis: { ...axis("%"), min: 0, max: 100 },
+            tooltip: { trigger: "axis" },
+            series: series.map(({ name, seconds }, i) => ({
+              name,
+              type: "line",
+              color: variantColor(i),
+              step: "end",
+              showSymbol: false,
+              data: [
+                [log ? fastest : 0, 0],
+                ...seconds.map((x, k) => [x, (100 * (k + 1)) / seeds.length]),
+                [timeout_seconds, (100 * seconds.length) / seeds.length],
+              ],
+            })),
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
   const { t } = useApp();
   const { batch } = chart;
@@ -720,10 +843,7 @@ function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
       ),
     };
   });
-  const title = t(
-    "Conflicts and solving time",
-    "衝突數與求解時間",
-  );
+  const title = t("Conflicts and solving time", "衝突數與求解時間");
   const note = t(
     "One verified collision per point, on log₁₀ axes. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
     "每點為一筆驗證成功的碰撞，兩軸皆為對數₁₀。逾時試次的衝突數與時間同被時限截尾，故不納入。",
@@ -957,6 +1077,7 @@ function BDecomposition({
               names={names}
               title={title + " · " + t("Outcomes", "結果")}
             />
+            <Runtime chart={{ batch }} names={names} />
             <Conflicts chart={{ batch }} names={names} />
             <Forest chart={{ batch }} contrasts={contrasts} />
             <Pairs chart={{ batch }} contrasts={contrasts} />
@@ -1053,6 +1174,7 @@ function CContext({
         />
       )}
       <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
+      <Runtime chart={chart} names={names} />
       <Conflicts chart={chart} names={names} />
       {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
       <GroupCConformity chart={chart} names={names} steps={steps} />
@@ -1149,6 +1271,10 @@ function CRandom({
             ? t("Outcomes and full-path conformity", "結果與完整路徑符合率")
             : t("Outcomes", "結果")
         }
+      />
+      <Runtime
+        chart={chart}
+        names={[group.baseline, group.c, ...group.controls]}
       />
       <Conflicts
         chart={chart}

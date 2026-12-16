@@ -19,6 +19,16 @@ export const css = (key: string) =>
     .trim();
 export const color = (m: string) => css("c" + m);
 export const fields = ["conflicts", "decisions", "propagations"] as const;
+/** Min, Q1, median, Q3 and max of an ascending sample, with inclusive quantiles. */
+export function box(xs: number[]) {
+  if (!xs.length) return "-";
+  const q = (p: number) => {
+    const i = p * (xs.length - 1),
+      a = Math.floor(i);
+    return xs[a] + (xs[Math.ceil(i)] - xs[a]) * (i - a);
+  };
+  return [q(0), q(0.25), q(0.5), q(0.75), q(1)];
+}
 export type Run = {
   config: string;
   seed: number;

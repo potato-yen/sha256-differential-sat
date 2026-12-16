@@ -4,7 +4,6 @@ import { Chart, axis, cat, dot } from "./chart";
 import {
   Load,
   Panel,
-  Scale,
   Table,
   box,
   css,
@@ -718,7 +717,7 @@ function successSeconds(variant: Variant, seeds: number[]) {
     .sort((a, b) => a - b);
 }
 
-/** Runtime and conflict views of one variant set, sharing a single scale control. */
+/** Runtime and conflict views of one variant set. */
 function Measurements({
   chart,
   names,
@@ -726,26 +725,15 @@ function Measurements({
   chart: ChartContext;
   names: string[];
 }) {
-  // Variants of one batch span orders of magnitude, so start on the log scale.
-  const [log, scale] = useState(true);
   return (
     <div className="followup-group">
-      <Scale log={log} set={scale} />
-      <Runtime chart={chart} names={names} log={log} />
-      <Conflicts chart={chart} names={names} log={log} />
+      <Runtime chart={chart} names={names} />
+      <Conflicts chart={chart} names={names} />
     </div>
   );
 }
 
-function Runtime({
-  chart,
-  names,
-  log,
-}: {
-  chart: ChartContext;
-  names: string[];
-  log: boolean;
-}) {
+function Runtime({ chart, names }: { chart: ChartContext; names: string[] }) {
   const { t } = useApp();
   const { batch } = chart;
   const { seeds, timeout_seconds } = batch.meta;
@@ -777,10 +765,9 @@ function Runtime({
         title={spread}
         note={
           t(
-            "Min · Q1 · median · Q3 · max, inclusive quantiles. Timed-out runs are left out.",
-            "最小值、Q1、中位數、Q3、最大值，含端點分位數。不含逾時試次。",
+            "Min · Q1 · median · Q3 · max, inclusive quantiles, on a log₁₀ time axis. Timed-out runs are left out.",
+            "最小值、Q1、中位數、Q3、最大值，含端點分位數，時間軸為對數₁₀。不含逾時試次。",
           ) +
-          (log ? " log₁₀" : "") +
           " n = " +
           counts
         }
@@ -790,7 +777,7 @@ function Runtime({
         height={290}
         option={{
           xAxis: cat(names),
-          yAxis: axis("s", log),
+          yAxis: axis("s", true),
           series: [
             {
               type: "boxplot",
@@ -809,15 +796,14 @@ function Runtime({
         title={reached}
         note={
           t(
-            "Share of the seeds with a verified collision by each elapsed second, over the whole time limit.",
-            "在時限內各經過秒數前已取得驗證碰撞的種子佔比。",
+            "Share of the seeds with a verified collision by each elapsed second, over the whole time limit, on a log₁₀ time axis.",
+            "在時限內各經過秒數前已取得驗證碰撞的種子佔比，時間軸為對數₁₀。",
           ) +
           " n = " +
           seeds.length +
           " · " +
           timeout_seconds +
-          " s" +
-          (log ? " · log₁₀" : "")
+          " s"
         }
         exportMeta={exportMeta(chart)}
         data={series}
@@ -826,11 +812,7 @@ function Runtime({
         option={{
           grid: { top: 48 },
           legend: { type: "scroll" },
-          xAxis: {
-            ...axis("s", log),
-            min: log ? undefined : 0,
-            max: timeout_seconds,
-          },
+          xAxis: { ...axis("s", true), max: timeout_seconds },
           yAxis: { ...axis("%"), min: 0, max: 100 },
           tooltip: { trigger: "axis" },
           series: series.map(({ name, seconds }, i) => ({
@@ -840,7 +822,7 @@ function Runtime({
             step: "end",
             showSymbol: false,
             data: [
-              [log ? fastest : 0, 0],
+              [fastest, 0],
               ...seconds.map((x, k) => [x, (100 * (k + 1)) / seeds.length]),
               [timeout_seconds, (100 * seconds.length) / seeds.length],
             ],
@@ -851,15 +833,7 @@ function Runtime({
   );
 }
 
-function Conflicts({
-  chart,
-  names,
-  log,
-}: {
-  chart: ChartContext;
-  names: string[];
-  log: boolean;
-}) {
+function Conflicts({ chart, names }: { chart: ChartContext; names: string[] }) {
   const { t } = useApp();
   const { batch } = chart;
   const series = names.map((name) => {
@@ -874,11 +848,10 @@ function Conflicts({
     };
   });
   const title = t("Conflicts and solving time", "衝突數與求解時間");
-  const note =
-    t(
-      "One verified collision per point. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
-      "每點為一筆驗證成功的碰撞。逾時試次的衝突數與時間同被時限截尾，故不納入。",
-    ) + (log ? " log₁₀" : "");
+  const note = t(
+    "One verified collision per point, on log₁₀ axes. Timed-out runs are left out because the timeout truncates both their conflicts and their time.",
+    "每點為一筆驗證成功的碰撞，兩軸皆為對數₁₀。逾時試次的衝突數與時間同被時限截尾，故不納入。",
+  );
   if (series.every(({ points }) => !points.length))
     return (
       <Panel title={title} note={note}>
@@ -896,8 +869,8 @@ function Conflicts({
       option={{
         grid: { top: 48 },
         legend: { type: "scroll" },
-        xAxis: axis(t("Conflicts", "衝突數"), log),
-        yAxis: axis(t("Solving time (s)", "求解時間（秒）"), log),
+        xAxis: axis(t("Conflicts", "衝突數"), true),
+        yAxis: axis(t("Solving time (s)", "求解時間（秒）"), true),
         tooltip: {
           formatter: ({
             seriesName,

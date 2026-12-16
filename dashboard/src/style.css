@@ -478,3 +478,41 @@ aside {
 .simple-effect:has([aria-pressed="true"]) {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
+
+.followup-header {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.followup-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.followup-tabs a {
+  padding: 8px 12px;
+}
+.followup-group,
+.followup-pair {
+  display: grid;
+  gap: 12px;
+}
+.followup-pair > .scroll {
+  max-height: 24rem;
+}
+.followup-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.followups th[scope="row"] {
+  color: var(--text);
+  font: inherit;
+}
+.followups tr:last-child th[scope="row"] {
+  border: 0;
+}

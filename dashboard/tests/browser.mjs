@@ -30,6 +30,160 @@ try {
     await p.waitForSelector("article table");
     await p.waitForTimeout(250);
   };
+  const follow = await browser.newPage();
+  follow.setDefaultTimeout(7000);
+  follow.on("pageerror", (e) => errors.push(e.message));
+  follow.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("Failed to load resource"))
+      errors.push(m.text());
+  });
+  const requests = [];
+  follow.on("request", (request) => requests.push(request.url()));
+  const plan = (name) => follow.getByRole("link", { name, exact: true });
+  const background = (name) =>
+    follow.getByRole("button", { name, exact: true });
+  const pair = (name) => follow.getByRole("button", { name, exact: true });
+  await follow.goto(url + "#followups?plan=c-context&bg=A%2BB");
+  await follow.getByRole("heading", { name: "Follow-up Trials" }).waitFor();
+  await follow.getByRole("heading", { name: "C Context · A+B" }).waitFor();
+  await follow.getByRole("heading", { name: "Paired contrasts" }).waitFor();
+  assert.equal(await background("A+B").getAttribute("aria-pressed"), "true");
+  assert(!requests.some((request) => /\/data\/(pilot|formal)\//.test(request)));
+  assert.deepEqual(
+    requests
+      .filter((r) => r.includes("/data/followups/"))
+      .map((r) => r.split("/").at(-1))
+      .sort(),
+    ["c-context.json", "index.json"],
+  );
+  await follow.goto(url + "#followups?plan=c-context&bg=A+B");
+  await follow.waitForURL(/bg=A%2BB$/);
+  await follow.getByRole("heading", { name: "C Context · A+B" }).waitFor();
+  await follow.goto(url + "#followups?plan=c-context&bg=bad");
+  await follow.waitForURL(/plan=w5-holdout$/);
+  await follow.goto(url + "#followups?plan=unknown&bg=B");
+  await follow.waitForURL(/plan=w5-holdout$/);
+  const full = follow.getByRole("row", {
+    name: "Full Table 1 34 34 18",
+    exact: true,
+  });
+  const copies = follow.getByRole("row", {
+    name: "Only Δe4 and copies deviate 66 0 0",
+    exact: true,
+  });
+  await full.waitFor();
+  await copies.waitFor();
+
+  await follow.route(
+    "**/followups/b-decomposition.json",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  await plan("B Decomposition").click();
+  await follow.getByRole("status").waitFor();
+  await follow.getByRole("alert").waitFor();
+  await follow.getByRole("button", { name: "Retry", exact: true }).click();
+  await follow
+    .getByRole("heading", { name: "Splitting Group B", exact: true })
+    .waitFor();
+  await follow
+    .getByRole("heading", {
+      name: "Adding one schedule difference",
+      exact: true,
+    })
+    .waitFor();
+  await follow
+    .getByRole("button", { name: "Median conflicts", exact: true })
+    .click();
+  assert.equal(
+    await follow
+      .getByRole("button", { name: "Median conflicts", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await pair("B → B+W6").focus();
+  await follow.keyboard.press("Enter");
+  await follow
+    .getByRole("heading", { name: "By seed · B → B+W6", exact: true })
+    .waitFor();
+
+  await follow.getByRole("button", { name: "繁中", exact: true }).click();
+  await follow
+    .getByRole("heading", { name: "逐種子 · B → B+W6", exact: true })
+    .waitFor();
+  assert.equal(await pair("B → B+W6").getAttribute("aria-expanded"), "true");
+  await follow.getByRole("button", { name: "EN", exact: true }).click();
+
+  await plan("C Context").click();
+  await background("A").click();
+  await follow.getByRole("heading", { name: "C Context · A" }).waitFor();
+  const cs4 = follow.getByRole("row").filter({
+    has: follow.getByRole("rowheader", { name: "A+Cs4", exact: true }),
+  });
+  await cs4.getByRole("cell", { name: "22/99", exact: true }).first().waitFor();
+  await background("B").click();
+  await follow
+    .getByRole("heading", { name: "W4–W8 deviations", exact: true })
+    .waitFor();
+  const deviations = follow.locator("section").filter({
+    has: follow.getByRole("heading", { name: "W4–W8 deviations", exact: true }),
+  });
+  for (const [variant, column] of [
+    ["B+Cs4", 0],
+    ["B+Cs5", 1],
+    ["B+Cs7", 3],
+  ]) {
+    const row = deviations.getByRole("row").filter({
+      has: follow.getByRole("rowheader", { name: variant, exact: true }),
+    });
+    assert.equal(
+      await row.getByRole("cell").nth(column).textContent(),
+      "0/100",
+    );
+  }
+
+  await plan("C Random").click();
+  await follow.getByText(/All six variants timed out/).waitFor();
+  await follow.getByText(/five matched controls/i).waitFor();
+  await follow
+    .getByText(/known literature collisions/i)
+    .first()
+    .waitFor();
+  await follow.getByText(/rank is descriptive/i).waitFor();
+  await pair("none → C").click();
+  const bothTimeout = follow.getByRole("row", { name: /^300 / });
+  await bothTimeout.getByRole("cell", { name: "0.000", exact: true }).waitFor();
+  assert.equal(
+    await bothTimeout
+      .getByRole("cell", { name: "TIMEOUT · penalty", exact: true })
+      .count(),
+    2,
+  );
+  await background("A+B").click();
+  await follow.getByRole("heading", { name: "C Random · A+B" }).waitFor();
+  const crossZero = follow
+    .getByRole("row")
+    .filter({ has: pair("A+B → A+B+R2") });
+  await crossZero
+    .getByRole("cell", { name: /\[−[\d.]+, \+[\d.]+\]/ })
+    .waitFor();
+
+  const legacy = "#differential?phase=pilot&config=010&seed=3";
+  await follow.goto(url + legacy);
+  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.waitForURL(/#followups\?plan=w5-holdout$/);
+  await follow.goBack();
+  assert(follow.url().endsWith(legacy));
+  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow
+    .getByRole("link", { name: "Differential Explorer", exact: true })
+    .click();
+  await follow.waitForURL((value) => value.hash === legacy);
+  await follow.close();
+
   for (const mobile of [false, true]) {
     await p.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 920 },

@@ -1,0 +1,1029 @@
+import { useState } from "react";
+import type { CustomSeriesOption } from "echarts/charts";
+import { Chart, axis, cat, dot } from "./chart";
+import {
+  Load,
+  Panel,
+  Table,
+  css,
+  fmt,
+  github,
+  useApp,
+  type Translate,
+} from "./shared";
+
+const planNames = {
+  "w5-holdout": ["W5 Holdout", "W5 保留驗證"],
+  "b-decomposition": ["B Decomposition", "B 拆解"],
+  "c-context": ["C Context", "C 背景比較"],
+  "c-random": ["C Random", "C 隨機對照"],
+} as const;
+const backgrounds = ["none", "A", "B", "A+B"] as const;
+const statuses = ["SAT", "UNSAT", "UNKNOWN", "TIMEOUT"] as const;
+const pathClasses = ["full", "e4_only", "other"] as const;
+const defaultRoute: FollowupRoute = { plan: "w5-holdout", background: "none" };
+type Plan = keyof typeof planNames;
+type Background = (typeof backgrounds)[number];
+type Status = (typeof statuses)[number];
+type PathClass = (typeof pathClasses)[number];
+type Counts = Record<Status, number>;
+export type FollowupRoute = { plan: Plan; background: Background };
+
+function usesBackground(plan: Plan) {
+  return plan === "c-context" || plan === "c-random";
+}
+
+export function followupRoute(hash: string): FollowupRoute | undefined {
+  const [page, query] = hash.slice(1).split("?");
+  if (page !== "followups") return undefined;
+  const params = new URLSearchParams(query);
+  const plan = (params.get("plan") ?? defaultRoute.plan) as Plan;
+  const background = (params.get("bg") ?? "none").replace(
+    "A B",
+    "A+B",
+  ) as Background;
+  if (!Object.hasOwn(planNames, plan) || !backgrounds.includes(background))
+    return defaultRoute;
+  return { plan, background: usesBackground(plan) ? background : "none" };
+}
+
+export function followupUrl({ plan, background }: FollowupRoute) {
+  const params = new URLSearchParams({ plan });
+  if (usesBackground(plan)) params.set("bg", background);
+  return "#followups?" + params.toString();
+}
+
+type Common = {
+  seeds: number[];
+  timeout_seconds: number;
+  workers: number;
+  solver_version: string;
+  environment: {
+    cpu: string;
+    os: string;
+    memory_limit_bytes: number;
+    memory_limit_enforced: boolean;
+  };
+};
+export type FollowupIndex = {
+  scope: "followup";
+  totals: {
+    runs: number;
+    successes: number;
+    statuses: Counts;
+    contrasts: number;
+  };
+  bootstrap: {
+    seed: number;
+    resamples: number;
+    multiple_comparison_corrected: boolean;
+  };
+  common: Common;
+  plans: {
+    plan: Plan;
+    variants_count: number;
+    runs: number;
+    successes: number;
+    timeouts: number;
+    contrasts_count: number;
+  }[];
+};
+type Variant = {
+  n: number;
+  statuses: Counts;
+  successes: number;
+  par2_seconds: number;
+  median_seconds: number | null;
+  median_conflicts: number | null;
+  conflicts_n: number;
+  full_table1: number;
+  path_classes: Record<PathClass, number>;
+  deviations: Record<string, number>;
+  delta_w_patterns: number;
+  par2_by_seed: number[];
+  status_by_seed: Status[];
+  success_by_seed: boolean[];
+};
+type Contrast = {
+  before: string;
+  after: string;
+  success_delta_pp: number;
+  par2_delta_mean: number;
+  par2_ci95: [number, number];
+  counts: { lower: number; higher: number; tied: number };
+};
+export type FollowupBatch = {
+  scope: "followup";
+  plan: Plan;
+  meta: Common & {
+    git_revision: string;
+    mapping_sha256: string;
+    c_driver_sha256: string;
+  };
+  variant_order: string[];
+  variants: Record<string, Variant>;
+  contrasts: Contrast[];
+  control_groups: {
+    background: Background;
+    baseline: string;
+    c: string;
+    controls: string[];
+    c_rank: number | null;
+    tied_count: number;
+    all_timeout: boolean;
+  }[];
+  w5_rules: Record<
+    string,
+    {
+      classes: { label: PathClass; n: number; pass8: number; pass9: number }[];
+      pass_but_deviate: number;
+      fail_but_conform: number;
+      unclassified: number;
+    }
+  >;
+};
+type ChartContext = { batch: FollowupBatch; background?: Background };
+
+const sourceRoot = github + "/blob/main/docs/";
+const planLabel = (plan: Plan, t: Translate) =>
+  t(planNames[plan][0], planNames[plan][1]);
+const reportPath = (plan: Plan) =>
+  sourceRoot + "experiments/followups/" + plan + "/report.md";
+const contrastName = ({ before, after }: Contrast) => before + " → " + after;
+const signed = (n: number, digits = 3) =>
+  (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n).toFixed(digits);
+function classLabel(label: PathClass, t: Translate) {
+  return {
+    full: t("Full Table 1", "完整符合表 1"),
+    e4_only: t("Only Δe4 and copies deviate", "僅 Δe4 及其副本偏離"),
+    other: t("Other deviations", "其他偏離"),
+  }[label];
+}
+
+export function Followups({
+  plan,
+  background,
+  navigate,
+}: FollowupRoute & {
+  navigate: (route: FollowupRoute) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <>
+      <nav
+        className="followup-tabs"
+        aria-label={t("Follow-up batches", "探索批次")}
+      >
+        {(Object.keys(planNames) as Plan[]).map((name) => (
+          <a
+            key={name}
+            href={followupUrl({ plan: name, background: "none" })}
+            aria-current={plan === name ? "page" : undefined}
+          >
+            {planLabel(name, t)}
+          </a>
+        ))}
+      </nav>
+      <Load<FollowupIndex | FollowupBatch>
+        paths={["followups/index", "followups/" + plan]}
+      >
+        {(index, batch) =>
+          "plans" in index &&
+          "variants" in batch && (
+            <>
+              <TrialSummary index={index} batch={batch} />
+              <div className="between">
+                <h2>
+                  {planLabel(plan, t)}
+                  {usesBackground(plan) && " · " + background}
+                </h2>
+                {usesBackground(plan) && (
+                  <div
+                    className="tools"
+                    role="group"
+                    aria-label={t("Background", "背景")}
+                  >
+                    {backgrounds.map((bg) => (
+                      <button
+                        key={bg}
+                        aria-pressed={bg === background}
+                        onClick={() => navigate({ plan, background: bg })}
+                      >
+                        {bg}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {plan === "w5-holdout" && <W5 batch={batch} />}
+              {plan === "b-decomposition" && <BDecomposition batch={batch} />}
+              {plan === "c-context" && (
+                <CContext
+                  key={background}
+                  batch={batch}
+                  background={background}
+                />
+              )}
+              {plan === "c-random" && (
+                <CRandom
+                  key={background}
+                  batch={batch}
+                  background={background}
+                />
+              )}
+              <Sources />
+            </>
+          )
+        }
+      </Load>
+    </>
+  );
+}
+
+function TrialSummary({
+  index,
+  batch,
+}: {
+  index: FollowupIndex;
+  batch: FollowupBatch;
+}) {
+  const { t } = useApp();
+  const { totals } = index;
+  const { seeds, timeout_seconds, workers, solver_version, environment } =
+    batch.meta;
+  const item = index.plans.find(({ plan }) => plan === batch.plan)!;
+  const stats: [string, number][] = [
+    [t("Trials", "試次"), totals.runs],
+    [t("Verified within timeout", "限時驗證成功"), totals.successes],
+    [t("Timeouts", "逾時"), totals.statuses.TIMEOUT],
+    [t("Paired contrasts", "配對比較"), totals.contrasts],
+  ];
+  return (
+    <Panel title={t("Exploratory measurements", "探索量測")}>
+      <div className="stats">
+        {stats.map(([label, value]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <strong>{value.toLocaleString("en-US")}</strong>
+          </div>
+        ))}
+      </div>
+      <p>
+        {t(
+          "Totals count trial runs, including repeated variants and seeds. Comparisons use the same seeds and baseline within each batch. Verified on-time collisions use solver time for PAR2; all other runs cost twice the timeout.",
+          "總量按執行次數計算，包含重複執行的變體與種子。各比較採同批相同種子與基準。PAR2 對限時驗證成功採求解秒數，其餘按時限的兩倍計算。",
+        )}
+      </p>
+      <p>
+        {t(
+          `This batch · ${item.variants_count} variants · ${item.runs.toLocaleString("en-US")} trials · ${item.successes.toLocaleString("en-US")} verified · ${item.timeouts} timeouts`,
+          `本批 · ${item.variants_count} 個變體 · ${item.runs.toLocaleString("en-US")} 次試次 · ${item.successes.toLocaleString("en-US")} 次驗證成功 · ${item.timeouts} 次逾時`,
+        )}
+      </p>
+      <p>
+        Seeds {seeds[0]}–{seeds.at(-1)} · {timeout_seconds} s · {workers}{" "}
+        {t("workers", "個工作程序")} · Kissat {solver_version} ·{" "}
+        {environment.cpu} · {environment.os} · Git{" "}
+        <code>{batch.meta.git_revision.slice(0, 12)}</code>
+      </p>
+    </Panel>
+  );
+}
+
+function Sources() {
+  const { t } = useApp();
+  return (
+    <Panel title={t("Sources", "資料來源")}>
+      <ul className="followup-sources">
+        {(Object.keys(planNames) as Plan[]).map((plan) => (
+          <li key={plan}>
+            <a href={reportPath(plan)}>
+              {planLabel(plan, t)} {t("report", "報表")}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href={sourceRoot + "FOLLOWUP_OBSERVATION_REPORT.md"}>
+            {t("Follow-up observations", "探索實驗觀察報告")}
+          </a>
+        </li>
+        <li>
+          <a href={sourceRoot + "FOLLOWUP_DESIGN.md"}>
+            {t("Follow-up trial design", "探索實驗設計")}
+          </a>
+        </li>
+        <li>
+          <a href={sourceRoot + "experiments/formal/step4_carry.md"}>
+            {t(
+              "Step-4 carries · formal batch static analysis",
+              "第 4 步進位 · 正式批次靜態分析",
+            )}
+          </a>
+        </li>
+      </ul>
+    </Panel>
+  );
+}
+
+function exportMeta({ batch, background }: ChartContext) {
+  return {
+    prefix: "followup-" + batch.plan,
+    meta: {
+      scope: batch.scope,
+      plan: batch.plan,
+      seeds: batch.meta.seeds,
+      ...(background === undefined ? {} : { background }),
+    },
+  };
+}
+
+type Bar = {
+  name: string;
+  values: (number | null)[];
+  color: string;
+  stack?: string;
+};
+function Bars({
+  chart,
+  title,
+  note,
+  labels,
+  unit,
+  bars,
+  min,
+}: {
+  chart: ChartContext;
+  title: string;
+  note: string;
+  labels: string[];
+  unit: string;
+  bars: Bar[];
+  min?: number;
+}) {
+  return (
+    <Chart
+      title={title}
+      note={note}
+      exportMeta={exportMeta(chart)}
+      min={min ?? Math.max(430, labels.length * 88)}
+      height={290}
+      data={{ labels, bars }}
+      option={{
+        xAxis: cat(labels),
+        yAxis: axis(unit),
+        tooltip: { trigger: "axis" },
+        series: bars.map(({ name, values, color, stack }) => ({
+          name,
+          type: "bar",
+          stack,
+          data: values,
+          barMaxWidth: 34,
+          itemStyle: { color },
+        })),
+      }}
+    />
+  );
+}
+
+function W5({ batch }: { batch: FollowupBatch }) {
+  const { t } = useApp();
+  const rule = batch.w5_rules.A;
+  const axisLabels = {
+    full: t("Full path", "完整路徑"),
+    e4_only: t("Δe4 only", "僅 Δe4"),
+    other: t("Other", "其他"),
+  };
+  const legend = [
+    t("Samples", "樣本"),
+    t("Pass 8", "通過 8"),
+    t("Pass 9", "通過 9"),
+  ];
+  const measures = [
+    t("Samples", "樣本"),
+    t("Pass 8 indices", "通過 8 個位元"),
+    t("Pass all 9 indices", "通過全部 9 個位元"),
+  ];
+  const colors = [css("muted"), css("accent"), css("ok")];
+  return (
+    <>
+      <Bars
+        chart={{ batch }}
+        title={t("Frozen W5 rule", "固定的 W5 規則")}
+        note={t(
+          "Counts from the W5 holdout batch with Group A. The Δe4 class includes its copies.",
+          "計數取自保留批次中施加 A 組的結果。Δe4 類包含其副本。",
+        )}
+        labels={rule.classes.map(({ label }) => axisLabels[label])}
+        min={0}
+        unit={t("Samples", "樣本")}
+        bars={legend.map((name, i) => ({
+          name,
+          color: colors[i],
+          values: rule.classes.map(
+            ({ n, pass8, pass9 }) => [n, pass8, pass9][i],
+          ),
+        }))}
+      />
+      <Panel
+        title={t("W5 rule counts by path", "按路徑分類的 W5 規則計數")}
+        note={t(
+          "Zero counterexamples in this holdout leave logical equivalence unestablished.",
+          "保留批次出現零筆反例，仍無法據此建立邏輯等價。",
+        )}
+      >
+        <Table head={[t("Path", "路徑"), ...measures]}>
+          {rule.classes.map(({ label, n, pass8, pass9 }) => (
+            <tr key={label}>
+              <th scope="row">{classLabel(label, t)}</th>
+              <td>{n}</td>
+              <td>{pass8}</td>
+              <td>{pass9}</td>
+            </tr>
+          ))}
+        </Table>
+        <p>
+          {t("Pass but deviate", "通過但偏離")} {rule.pass_but_deviate} ·{" "}
+          {t("Fail but conform", "未通過但符合")} {rule.fail_but_conform} ·{" "}
+          {t("Unclassified", "未分類")} {rule.unclassified}
+        </p>
+      </Panel>
+    </>
+  );
+}
+
+function sample(n: number, successes: number, t: Translate) {
+  return successes ? `${n}/${successes}` : t("No samples (0)", "無樣本（0）");
+}
+
+function conflictNote(t: Translate) {
+  return t(
+    "Conflict medians include available counts from timeouts, truncated when those runs stopped.",
+    "衝突中位數納入逾時試次已記錄的計數，計數在試次停止時截尾。",
+  );
+}
+
+function Outcomes({
+  batch,
+  names,
+  title,
+}: {
+  batch: FollowupBatch;
+  names: string[];
+  title: string;
+}) {
+  const { t } = useApp();
+  return (
+    <Panel title={title}>
+      <Table
+        head={[
+          t("Variant", "變體"),
+          t("Verified / trials", "驗證成功／試次"),
+          ...statuses,
+          t("PAR2 (s)", "PAR2（秒）"),
+          t("Median success (s)", "成功中位數（秒）"),
+          t("Median conflicts (n)", "衝突中位數（筆數）"),
+          t("Full path / verified", "完整路徑／驗證成功"),
+          t("ΔW patterns / verified", "ΔW 模式／驗證成功"),
+        ]}
+      >
+        {names.map((name) => {
+          const v = batch.variants[name];
+          return (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>
+                {v.successes}/{v.n}
+              </td>
+              {statuses.map((status) => (
+                <td key={status}>{v.statuses[status]}</td>
+              ))}
+              <td>{fmt(v.par2_seconds)}</td>
+              <td>
+                {v.median_seconds === null
+                  ? t("No samples (0)", "無樣本（0）")
+                  : fmt(v.median_seconds)}
+              </td>
+              <td>
+                {v.median_conflicts === null
+                  ? t("No samples (0)", "無樣本（0）")
+                  : `${fmt(v.median_conflicts, 1)} (${v.conflicts_n})`}
+              </td>
+              <td>{sample(v.full_table1, v.successes, t)}</td>
+              <td>{sample(v.delta_w_patterns, v.successes, t)}</td>
+            </tr>
+          );
+        })}
+      </Table>
+      {names.some((name) => batch.variants[name].statuses.TIMEOUT > 0) && (
+        <p>{conflictNote(t)}</p>
+      )}
+    </Panel>
+  );
+}
+
+function BDecomposition({ batch }: { batch: FollowupBatch }) {
+  const { t } = useApp();
+  const [metric, setMetric] = useState<"par2_seconds" | "median_conflicts">(
+    "par2_seconds",
+  );
+  const metricLabel =
+    metric === "par2_seconds"
+      ? t("Mean PAR2 (s)", "平均 PAR2（秒）")
+      : t("Median conflicts", "衝突中位數");
+  const groups = [
+    {
+      id: "split",
+      title: t("Splitting Group B", "拆解 B 組"),
+      note: t(
+        "Compare Δa, Δe and their combination on the unconstrained background.",
+        "在無約束背景比較 Δa、Δe 及兩者合用。",
+      ),
+      names: ["none", "Ba", "Be", "B"],
+    },
+    {
+      id: "schedule",
+      title: t("Adding one schedule difference", "逐一加入排程字差分"),
+      note: t(
+        "Add W4–W8 individually on top of B, alongside the full A+B comparison.",
+        "在 B 背景逐一加入 W4–W8，並與完整 A+B 比較。",
+      ),
+      names: ["B", "B+W4", "B+W5", "B+W6", "B+W7", "B+W8", "A+B"],
+    },
+  ];
+  return (
+    <>
+      <div
+        className="tools"
+        role="group"
+        aria-label={t("Performance metric", "效能指標")}
+      >
+        {(["par2_seconds", "median_conflicts"] as const).map((key) => (
+          <button
+            key={key}
+            aria-pressed={metric === key}
+            onClick={() => setMetric(key)}
+          >
+            {key === "par2_seconds"
+              ? "PAR2"
+              : t("Median conflicts", "衝突中位數")}
+          </button>
+        ))}
+      </div>
+      {groups.map(({ id, title, note, names }) => {
+        const contrasts = batch.contrasts.filter(
+          (row) => names.includes(row.before) && names.includes(row.after),
+        );
+        const withConflictNote =
+          metric === "median_conflicts" &&
+          names.some((name) => batch.variants[name].statuses.TIMEOUT > 0);
+        return (
+          <div className="followup-group" key={id}>
+            <Bars
+              chart={{ batch }}
+              title={
+                metric === "median_conflicts"
+                  ? title + " · " + metricLabel
+                  : title
+              }
+              note={withConflictNote ? note + " " + conflictNote(t) : note}
+              unit={metricLabel}
+              labels={names}
+              bars={[
+                {
+                  name: metricLabel,
+                  color: css("accent"),
+                  values: names.map((name) => batch.variants[name][metric]),
+                },
+              ]}
+            />
+            <Outcomes
+              batch={batch}
+              names={names}
+              title={title + " · " + t("Outcomes", "結果")}
+            />
+            <Forest chart={{ batch }} contrasts={contrasts} />
+            <Pairs chart={{ batch }} contrasts={contrasts} />
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function CContext({
+  batch,
+  background,
+}: {
+  batch: FollowupBatch;
+  background: Background;
+}) {
+  const { t } = useApp();
+  const contrasts = batch.contrasts.filter((row) => row.before === background);
+  const names = [background, ...contrasts.map((row) => row.after)];
+  const chart = { batch, background };
+  const note = t(
+    "Cs9+Cs10 tests the two steps together. Adding that pair alone does not establish whether it is necessary within full C.",
+    "Cs9+Cs10 合測兩步條件。單加這組的結果仍無法判定它在完整 C 組中是否必要。",
+  );
+  return (
+    <>
+      {background === "B" ? (
+        <WDeviations batch={batch} names={names} contextNote={note} />
+      ) : (
+        <Bars
+          chart={chart}
+          note={note}
+          labels={names}
+          {...(background === "A"
+            ? {
+                title: t("Table 1 path classes", "表 1 路徑分類"),
+                unit: t("Verified", "驗證成功"),
+                bars: pathClasses.map((label, i) => ({
+                  name: classLabel(label, t),
+                  values: names.map(
+                    (name) => batch.variants[name].path_classes[label],
+                  ),
+                  color: [css("ok"), css("accent"), css("muted")][i],
+                  stack: "path",
+                })),
+              }
+            : background === "none"
+              ? {
+                  title: t(
+                    "Verified collisions and timeouts",
+                    "驗證成功與逾時",
+                  ),
+                  unit: t("Trials", "試次"),
+                  bars: [
+                    {
+                      name: t("Verified", "驗證成功"),
+                      values: names.map(
+                        (name) => batch.variants[name].successes,
+                      ),
+                      color: css("ok"),
+                      stack: "trials",
+                    },
+                    {
+                      name: t("Timeout", "逾時"),
+                      values: names.map(
+                        (name) => batch.variants[name].statuses.TIMEOUT,
+                      ),
+                      color: css("muted"),
+                      stack: "trials",
+                    },
+                  ],
+                }
+              : {
+                  title: t("PAR2 with A+B", "A+B 背景的 PAR2"),
+                  unit: t("Mean PAR2 (s)", "平均 PAR2（秒）"),
+                  bars: [
+                    {
+                      name: "PAR2",
+                      values: names.map(
+                        (name) => batch.variants[name].par2_seconds,
+                      ),
+                      color: css("accent"),
+                    },
+                  ],
+                })}
+        />
+      )}
+      <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
+      {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
+      <Pairs chart={chart} contrasts={contrasts} />
+    </>
+  );
+}
+
+function WDeviations({
+  batch,
+  names,
+  contextNote,
+}: {
+  batch: FollowupBatch;
+  names: string[];
+  contextNote: string;
+}) {
+  const { t } = useApp();
+  const words = ["W4", "W5", "W6", "W7", "W8"];
+  return (
+    <Panel
+      title={t("W4–W8 deviations", "W4–W8 偏離")}
+      note={t(
+        "Verified collisions with a deviation at each word, divided by the number of verified collisions.",
+        "各字的偏離筆數除以限時驗證成功數。",
+      )}
+    >
+      <Table head={[t("Variant", "變體"), ...words]}>
+        {names.map((name) => {
+          const v = batch.variants[name];
+          return (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {words.map((word) => (
+                <td key={word}>
+                  {sample(v.deviations[word] ?? 0, v.successes, t)}
+                </td>
+              ))}
+            </tr>
+          );
+        })}
+      </Table>
+      <p>{contextNote}</p>
+    </Panel>
+  );
+}
+
+function CRandom({
+  batch,
+  background,
+}: {
+  batch: FollowupBatch;
+  background: Background;
+}) {
+  const { t } = useApp();
+  const group = batch.control_groups.find(
+    (item) => item.background === background,
+  )!;
+  const contrasts = batch.contrasts.filter(
+    (row) => row.before === group.baseline,
+  );
+  const chart = { batch, background };
+  return (
+    <>
+      <Panel title={t("Matched controls", "配對隨機對照")}>
+        <p>
+          {t(
+            "The five matched controls keep each C condition’s form and words. They use another bit index with a value or polarity compatible with the known literature collisions, which favors those solutions. The rank is descriptive.",
+            "五組配對對照保留各 C 條件的形式與作用字，改用與已知文獻碰撞相容的位元索引及其值或極性，因此偏向這些解。排名僅作描述。",
+          )}
+        </p>
+        <p>
+          {group.all_timeout
+            ? t(
+                "All six variants timed out on every seed. Each has PAR2 of 600 s and zero verified collisions. The time limit leaves them indistinguishable.",
+                "六組變體在每個種子皆逾時。每組的 PAR2 為 600 秒，驗證成功數為零。時限內無法區分。",
+              )
+            : t(
+                `C ranks ${group.c_rank} of ${group.controls.length + 1} by mean PAR2${group.tied_count > 1 ? ` (${group.tied_count} tied)` : ""}.`,
+                `依平均 PAR2，C 在 ${group.controls.length + 1} 組中排名第 ${group.c_rank}${group.tied_count > 1 ? `（${group.tied_count} 組持平）` : ""}。`,
+              )}
+        </p>
+      </Panel>
+      {!group.all_timeout && (
+        <Forest chart={chart} contrasts={contrasts} highlight={group.c} />
+      )}
+      <Outcomes
+        batch={batch}
+        names={[group.baseline, group.c, ...group.controls]}
+        title={
+          background === "A"
+            ? t("Outcomes and full-path conformity", "結果與完整路徑符合率")
+            : t("Outcomes", "結果")
+        }
+      />
+      <Pairs chart={chart} contrasts={contrasts} />
+    </>
+  );
+}
+
+function Forest({
+  chart,
+  contrasts,
+  highlight,
+}: {
+  chart: ChartContext;
+  contrasts: Contrast[];
+  highlight?: string;
+}) {
+  const { t } = useApp();
+  const color = (row: Contrast) =>
+    css(!highlight || row.after === highlight ? "accent" : "muted");
+  const renderItem: NonNullable<CustomSeriesOption["renderItem"]> = (
+    _params,
+    api,
+  ) => {
+    const index = Number(api.value(0));
+    const [left, y] = api.coord([api.value(1), index]);
+    const [right] = api.coord([api.value(2), index]);
+    const stroke = color(contrasts[index]);
+    return {
+      type: "group",
+      children: [
+        {
+          type: "line",
+          shape: { x1: left, y1: y, x2: right, y2: y },
+          style: { stroke, lineWidth: 2 },
+        },
+        ...[...new Set([left, right])].map((x) => ({
+          type: "line" as const,
+          shape: { x1: x, y1: y - 5, x2: x, y2: y + 5 },
+          style: { stroke, lineWidth: 2 },
+        })),
+      ],
+    };
+  };
+  const title = t("Paired ΔPAR2 and 95% intervals", "配對 ΔPAR2 與 95% 區間");
+  return (
+    <Chart
+      title={title}
+      exportMeta={exportMeta(chart)}
+      data={contrasts}
+      min={470}
+      note={
+        t(
+          "After minus before. The dashed line marks zero, and each point represents a mean.",
+          "變體減基準。虛線表示零差，各點為平均值。",
+        ) +
+        (highlight ? t(" Purple identifies Group C.", " 紫色代表 C 組。") : "")
+      }
+      height={Math.max(240, contrasts.length * 28 + 90)}
+      option={{
+        grid: { left: 156, right: 28, top: 20, bottom: 62 },
+        xAxis: axis(t("ΔPAR2 (s)", "ΔPAR2（秒）")),
+        yAxis: { ...cat(contrasts.map(contrastName)), inverse: true },
+        tooltip: {
+          formatter: ({ dataIndex }: { dataIndex: number }) => {
+            const row = contrasts[dataIndex];
+            return `${contrastName(row)}<br>${signed(row.par2_delta_mean)} s · [${row.par2_ci95.map((n) => signed(n)).join(", ")}]`;
+          },
+        },
+        series: [
+          {
+            type: "custom",
+            renderItem,
+            silent: true,
+            encode: { x: [1, 2], y: 0 },
+            data: contrasts.map((row, i) => [i, ...row.par2_ci95]),
+          },
+          {
+            type: "scatter",
+            data: contrasts.map((row, i) =>
+              dot([row.par2_delta_mean, i], color(row)),
+            ),
+            symbolSize: 7,
+            z: 3,
+            markLine: {
+              symbol: "none",
+              silent: true,
+              label: { show: false },
+              lineStyle: { color: css("muted"), type: "dashed" },
+              data: [{ xAxis: 0 }],
+            },
+          },
+        ],
+      }}
+    />
+  );
+}
+
+export function pairedRows(batch: FollowupBatch, contrast: Contrast) {
+  const before = batch.variants[contrast.before];
+  const after = batch.variants[contrast.after];
+  return batch.meta.seeds.map((seed, index) => ({
+    seed,
+    delta: after.par2_by_seed[index] - before.par2_by_seed[index],
+    before: before.status_by_seed[index],
+    after: after.status_by_seed[index],
+    beforePenalty: !before.success_by_seed[index],
+    afterPenalty: !after.success_by_seed[index],
+  }));
+}
+
+function Pairs({
+  chart,
+  contrasts,
+}: {
+  chart: ChartContext;
+  contrasts: Contrast[];
+}) {
+  const { t } = useApp();
+  const [selected, setSelected] = useState<string>();
+  const current = contrasts.find((row) => contrastName(row) === selected);
+  return (
+    <Panel
+      title={t("Paired contrasts", "配對比較")}
+      note={t(
+        "Select a contrast to inspect its paired seeds. Intervals use a percentile bootstrap of paired seeds (5,000 resamples, seed 256) without multiple-comparison correction.",
+        "選取一組比較可查看配對種子。區間以配對種子做百分位數 bootstrap（重抽 5,000 次，種子 256），未校正多重比較。",
+      )}
+    >
+      <Table
+        head={[
+          t("Before → after", "基準 → 變體"),
+          t("Success Δ (pp)", "成功差（百分點）"),
+          t("Mean ΔPAR2 (s)", "平均 ΔPAR2（秒）"),
+          t("95% paired interval (s)", "95% 配對區間（秒）"),
+          t("Lower / higher / tied", "較低／較高／持平"),
+        ]}
+      >
+        {contrasts.map((row) => {
+          const name = contrastName(row);
+          return (
+            <tr key={name}>
+              <td>
+                <button
+                  aria-expanded={selected === name}
+                  onClick={() =>
+                    setSelected(selected === name ? undefined : name)
+                  }
+                >
+                  {name}
+                </button>
+              </td>
+              <td>{signed(row.success_delta_pp, 1)}</td>
+              <td>{signed(row.par2_delta_mean)}</td>
+              <td>[{row.par2_ci95.map((n) => signed(n)).join(", ")}]</td>
+              <td>
+                {row.counts.lower} / {row.counts.higher} / {row.counts.tied}
+              </td>
+            </tr>
+          );
+        })}
+      </Table>
+      {current && <SeedPairs chart={chart} contrast={current} />}
+    </Panel>
+  );
+}
+
+function SeedPairs({
+  chart,
+  contrast,
+}: {
+  chart: ChartContext;
+  contrast: Contrast;
+}) {
+  const { t } = useApp();
+  const rows = pairedRows(chart.batch, contrast);
+  const name = contrastName(contrast);
+  const outcome = (status: Status, penalty: boolean) =>
+    status + (penalty ? t(" · penalty", " · 罰分") : "");
+  return (
+    <div className="followup-pair">
+      <Chart
+        title={t("By seed", "逐種子") + " · " + name}
+        note={t(
+          "Muted points include a penalty on one or both sides and represent paired cost differences.",
+          "較淡的點表示至少一側有罰分，呈現配對成本差。",
+        )}
+        height={240}
+        min={440}
+        exportMeta={exportMeta(chart)}
+        data={{ contrast: name, rows }}
+        option={{
+          xAxis: {
+            ...axis(t("Seed", "種子")),
+            min: rows[0].seed,
+            max: rows.at(-1)!.seed,
+            minInterval: 1,
+          },
+          yAxis: axis(t("ΔPAR2 (s)", "ΔPAR2（秒）")),
+          tooltip: {
+            formatter: ({ dataIndex }: { dataIndex: number }) => {
+              const row = rows[dataIndex];
+              return `${t("Seed", "種子")} ${row.seed} · ${signed(row.delta)} s<br>${outcome(row.before, row.beforePenalty)} → ${outcome(row.after, row.afterPenalty)}`;
+            },
+          },
+          series: [
+            {
+              type: "scatter",
+              symbolSize: 7,
+              data: rows.map((row) =>
+                dot(
+                  [row.seed, row.delta],
+                  css(
+                    row.beforePenalty || row.afterPenalty ? "muted" : "accent",
+                  ),
+                ),
+              ),
+              markLine: {
+                symbol: "none",
+                silent: true,
+                label: { show: false },
+                lineStyle: { color: css("muted"), type: "dashed" },
+                data: [{ yAxis: 0 }],
+              },
+            },
+          ],
+        }}
+      />
+      <Table
+        head={[
+          t("Seed", "種子"),
+          contrast.before,
+          contrast.after,
+          t("ΔPAR2 (s)", "ΔPAR2（秒）"),
+        ]}
+      >
+        {rows.map((row) => (
+          <tr key={row.seed}>
+            <th scope="row">{row.seed}</th>
+            <td>{outcome(row.before, row.beforePenalty)}</td>
+            <td>{outcome(row.after, row.afterPenalty)}</td>
+            <td>{signed(row.delta)}</td>
+          </tr>
+        ))}
+      </Table>
+    </div>
+  );
+}

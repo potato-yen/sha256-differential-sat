@@ -104,6 +104,7 @@ export type FollowupIndex = {
     resamples: number;
     multiple_comparison_corrected: boolean;
   };
+  group_c_steps: number[];
   common: Common;
   plans: {
     plan: Plan;
@@ -125,8 +126,13 @@ type Variant = {
   full_table1: number;
   path_classes: Record<PathClass, number>;
   deviations: Record<string, number>;
+  group_c_satisfied: {
+    conditions: number[];
+    steps: Record<string, number>;
+  };
   delta_w_patterns: number;
   par2_by_seed: number[];
+  conflicts_by_seed: (number | null)[];
   status_by_seed: Status[];
   success_by_seed: boolean[];
 };
@@ -270,15 +276,18 @@ export function Followups({
                     </div>
                   )}
                 </div>
-                {route.plan === "w5-holdout" && <W5 batch={batch} />}
+                {route.plan === "w5-holdout" && (
+                  <W5 batch={batch} steps={index.group_c_steps} />
+                )}
                 {route.plan === "b-decomposition" && (
-                  <BDecomposition batch={batch} />
+                  <BDecomposition batch={batch} steps={index.group_c_steps} />
                 )}
                 {route.plan === "c-context" && (
                   <CContext
                     key={route.background}
                     batch={batch}
                     background={route.background}
+                    steps={index.group_c_steps}
                   />
                 )}
                 {route.plan === "c-random" && (
@@ -286,6 +295,7 @@ export function Followups({
                     key={route.background}
                     batch={batch}
                     background={route.background}
+                    steps={index.group_c_steps}
                   />
                 )}
                 <Sources />
@@ -549,7 +559,7 @@ function Bars({
   );
 }
 
-function W5({ batch }: { batch: FollowupBatch }) {
+function W5({ batch, steps }: { batch: FollowupBatch; steps: number[] }) {
   const { t } = useApp();
   const rule = batch.w5_rules.A;
   const axisLabels = {
@@ -611,6 +621,11 @@ function W5({ batch }: { batch: FollowupBatch }) {
           {t("Unclassified", "未分類")} {rule.unclassified}
         </p>
       </Panel>
+      <GroupCConformity
+        chart={{ batch }}
+        names={batch.variant_order}
+        steps={steps}
+      />
     </>
   );
 }
@@ -685,7 +700,115 @@ function Outcomes({
   );
 }
 
-function BDecomposition({ batch }: { batch: FollowupBatch }) {
+const subsetLabels = ["Cs4", "Cs5", "Cs6", "Cs7", "Cs8", "Cs9", "Cs10"];
+
+function GroupCConformity({
+  chart,
+  names,
+  steps,
+}: {
+  chart: ChartContext;
+  names: string[];
+  steps: number[];
+}) {
+  const { t } = useApp();
+  const { batch } = chart;
+  const rate = (name: string, count: number) => {
+    const { successes } = batch.variants[name];
+    return successes ? (100 * count) / successes : null;
+  };
+  const cells = names.flatMap((name, row) =>
+    batch.variants[name].group_c_satisfied.conditions.flatMap((count, k) => {
+      const value = rate(name, count);
+      return value === null ? [] : [[k, row, value, count]];
+    }),
+  );
+  const note = t(
+    "Share of verified collisions whose two messages both satisfy each Table 2 condition, including variants whose CNF never contained it. Sample observations, not logical implications.",
+    "兩份訊息皆滿足各 Table 2 條件的驗證成功佔比，含未將該條件寫入 CNF 的變體。此為樣本觀察，非邏輯蘊含。",
+  );
+  return (
+    <>
+      <Chart
+        title={t("Group C conformity", "C 組條件滿足率")}
+        note={note}
+        exportMeta={exportMeta(chart)}
+        data={{ names, steps, cells }}
+        min={Math.max(620, steps.length * 27 + 180)}
+        height={Math.max(220, names.length * 28 + 128)}
+        option={{
+          grid: { left: 130, right: 24, top: 18, bottom: 94 },
+          xAxis: {
+            ...cat(steps.map((_, k) => k)),
+            name: t("Condition", "條件"),
+            nameLocation: "middle",
+            nameGap: 26,
+          },
+          yAxis: { ...cat(names), inverse: true },
+          tooltip: {
+            formatter: ({ value }: { value: number[] }) =>
+              `${names[value[1]]} · Cs${steps[value[0]]} ` +
+              `${t("condition", "條件")} ${value[0]}<br>` +
+              `${value[3]}/${batch.variants[names[value[1]]].successes} · ` +
+              `${fmt(value[2], 1)}%`,
+          },
+          visualMap: {
+            show: true,
+            min: 0,
+            max: 100,
+            dimension: 2,
+            orient: "horizontal",
+            bottom: 0,
+            left: "center",
+            text: ["100%", "0%"],
+            textStyle: { color: css("text") },
+            inRange: { color: [css("border"), css("accent")] },
+          },
+          series: [{ type: "heatmap", data: cells }],
+        }}
+      />
+      <Panel
+        title={t("Conformity by Table 2 step", "按 Table 2 步驟的滿足率")}
+        note={t(
+          "A step counts only when every condition it lists holds in both messages.",
+          "該步驟所列條件在兩份訊息全數成立時才計入。",
+        )}
+      >
+        <Table
+          head={[
+            t("Variant", "變體"),
+            t("Verified", "驗證成功"),
+            ...subsetLabels,
+          ]}
+        >
+          {names.map((name) => {
+            const v = batch.variants[name];
+            return (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{v.successes}</td>
+                {subsetLabels.map((label) => (
+                  <td key={label}>
+                    {sample(v.group_c_satisfied.steps[label], v.successes, t)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </Table>
+        <p>{note}</p>
+      </Panel>
+    </>
+  );
+}
+
+function BDecomposition({
+  batch,
+  steps,
+}: {
+  batch: FollowupBatch;
+  steps: number[];
+}) {
   const { t } = useApp();
   const [metric, setMetric] = useState<"par2_seconds" | "median_conflicts">(
     "par2_seconds",
@@ -770,6 +893,11 @@ function BDecomposition({ batch }: { batch: FollowupBatch }) {
           </div>
         );
       })}
+      <GroupCConformity
+        chart={{ batch }}
+        names={batch.variant_order}
+        steps={steps}
+      />
     </>
   );
 }
@@ -777,9 +905,11 @@ function BDecomposition({ batch }: { batch: FollowupBatch }) {
 function CContext({
   batch,
   background,
+  steps,
 }: {
   batch: FollowupBatch;
   background: Background;
+  steps: number[];
 }) {
   const { t } = useApp();
   const contrasts = batch.contrasts.filter((row) => row.before === background);
@@ -854,6 +984,7 @@ function CContext({
       )}
       <Outcomes batch={batch} names={names} title={t("Outcomes", "結果")} />
       {background !== "none" && <Forest chart={chart} contrasts={contrasts} />}
+      <GroupCConformity chart={chart} names={names} steps={steps} />
       <Pairs chart={chart} contrasts={contrasts} />
     </>
   );
@@ -901,9 +1032,11 @@ function WDeviations({
 function CRandom({
   batch,
   background,
+  steps,
 }: {
   batch: FollowupBatch;
   background: Background;
+  steps: number[];
 }) {
   const { t } = useApp();
   const group = batch.control_groups.find(
@@ -945,6 +1078,11 @@ function CRandom({
             ? t("Outcomes and full-path conformity", "結果與完整路徑符合率")
             : t("Outcomes", "結果")
         }
+      />
+      <GroupCConformity
+        chart={chart}
+        names={[group.baseline, group.c, ...group.controls]}
+        steps={steps}
       />
       <Pairs chart={chart} contrasts={contrasts} />
     </>

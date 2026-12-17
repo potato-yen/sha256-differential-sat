@@ -51,11 +51,20 @@ export const PHONE = 640;
 type Obj = Record<string, any>;
 const plain = (a: unknown): a is Obj =>
   !!a && typeof a === "object" && !Array.isArray(a);
+let ruler: CanvasRenderingContext2D | null = null;
+// Width of legend text as the browser draws it (11 px system-ui), so the row
+// estimate also holds for Chinese labels.
+const textWidth = (s: string) => {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  if (!ruler) return s.length * 11;
+  ruler.font = "11px system-ui";
+  return ruler.measureText(s).width;
+};
 const DEFAULT_GRID = { left: 62, right: 24, top: 36, bottom: 58 };
 // Rough width of a 10 px label: mono-like digits and ASCII take ~6 px.
 const labelWidth = (s: unknown) => String(s).length * 6.2;
 // Tighter margins, smaller axis text, rotated or thinned crowded category
-// labels and scrollable legends, so a chart that fits a desktop card fits a
+// labels and wrapped legends, so a chart that fits a desktop card fits a
 // phone. Arrays of axes or grids are left as they are.
 function compactOption(option: Obj, width: number): Obj {
   const side = (v: unknown, cap: number) =>
@@ -118,15 +127,16 @@ function compactOption(option: Obj, width: number): Obj {
     let rows = 1,
       x = 0;
     for (const name of [...new Set(names)]) {
-      const w = 18 + 5 + String(name).length * 6.8 + 8;
-      if (x && x + w > width) {
+      const w = 18 + 5 + textWidth(String(name)) + 8;
+      // The legend has 5 px padding on each side.
+      if (x && x + w - 8 > width - 10) {
         rows += 1;
         x = 0;
       }
       x += w;
     }
     if (grid && typeof grid.top === "number")
-      grid.top = Math.max(grid.top, rows * 20 + 16);
+      grid.top = Math.max(grid.top, rows * 22 + 16);
   }
   const xAxis = shrink(option.xAxis, true),
     yAxis = shrink(option.yAxis, false);
@@ -211,7 +221,10 @@ export function Chart({
         ...(a as { nameTextStyle?: object }).nameTextStyle,
       },
     });
-    const base = compact ? compactOption(option as Obj, width) : option;
+    // A chart that keeps its minimum width lays out its labels for that width.
+    const base = compact
+      ? compactOption(option as Obj, Math.max(width, minWidth))
+      : option;
     c.setOption(
       {
         animation: false,
@@ -243,7 +256,7 @@ export function Chart({
     );
     c.off("click");
     if (click) c.on("click", (p) => click(p.value as number[]));
-  }, [option, theme, click, compact, compact ? width : 0]);
+  }, [option, theme, click, compact, compact ? width : 0, minWidth]);
   function save(ext: string) {
     const svg = chart.current!.renderToSVGString(),
       file = (exportMeta?.prefix ?? phase) + "-" + title + "." + ext;

@@ -140,7 +140,7 @@ tooltips, keyboard focus, contrast and horizontal scrolling.
 
 On a phone (viewport at most 640 px), charts drop their desktop minimum
 width and fit the screen with tighter margins, smaller axis text, rotated or
-thinned crowded labels and paged legends. Runtime by seed keeps one column
+thinned crowded labels and legends that wrap onto more lines. Runtime by seed keeps one column
 per seed and scrolls sideways with a hint. Wide tables pin their first column
 and show edge shadows while scrolling. SVG and PNG exports capture the layout
 on screen, so an export taken on a phone is the phone layout; JSON exports

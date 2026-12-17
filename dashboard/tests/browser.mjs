@@ -626,6 +626,16 @@ try {
   await p.setViewportSize({ width: 1200, height: 900 });
   for (const id of ["overview", "performance", "factorial", "solver"]) {
     await visit(id);
+    // Wait until every chart has been resized to its card before checking.
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll("article [role=img]")].every(
+        (e) =>
+          Math.abs(
+            (e.querySelector("svg")?.getBoundingClientRect().width ?? 0) -
+              e.getBoundingClientRect().width,
+          ) < 1,
+      ),
+    );
     assert.equal(
       await p.locator("[data-compact]").count(),
       0,

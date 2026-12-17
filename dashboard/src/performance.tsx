@@ -395,6 +395,7 @@ function Runtime({
             solver_seconds,
           }))}
           min={Math.max(320, s.seeds.length * 15)}
+          keepMin
           height={155 + list.length * 32}
           note={
             "n = " +

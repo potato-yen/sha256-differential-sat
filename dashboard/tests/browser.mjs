@@ -580,6 +580,16 @@ try {
           ),
           name + " " + width,
         );
+        if (width === 390)
+          assert.deepEqual(
+            await follow.evaluate(() =>
+              [...document.querySelectorAll("article [role=img]")]
+                .filter((e) => e.scrollWidth > e.parentElement.clientWidth + 1)
+                .map((e) => e.getAttribute("aria-label")),
+            ),
+            [],
+            name + " charts fit a 390 px phone",
+          );
         if (name === "w5-holdout" && width === 390 && lang === "en") {
           const plot = follow.getByRole("img", { name: /Frozen W5 rule/ });
           const fits = await plot.evaluate((element) => {
@@ -652,6 +662,22 @@ try {
           ),
           id,
         );
+        if (mobile)
+          assert.deepEqual(
+            await p.evaluate(() =>
+              [...document.querySelectorAll("article [role=img]")]
+                .filter(
+                  (e) =>
+                    !e.closest(".runtime") &&
+                    e.scrollWidth > e.parentElement.clientWidth + 1,
+                )
+                .map((e) => e.getAttribute("aria-label")),
+            ),
+            [],
+            id + " charts fit a 390 px phone",
+          );
+        if (mobile && id === "performance")
+          await p.locator(".runtime .scroll-hint").waitFor();
         await p.screenshot({
           path:
             "screenshots/" +

@@ -138,6 +138,13 @@ desktop and mobile layouts, dark and light themes, both languages, navigation,
 exports, data requests, and recovery from a failed request. Inspect labels,
 tooltips, keyboard focus, contrast and horizontal scrolling.
 
+On a phone (a chart card narrower than 430 px), charts drop their desktop
+minimum width and fit the screen with tighter margins, smaller axis text,
+rotated crowded labels and paged legends. Runtime by seed keeps one column
+per seed and scrolls sideways with a hint. Wide tables pin their first column
+and show edge shadows while scrolling. The mobile checks assert that every
+other chart fits a 390 px screen.
+
 To verify the static build, run the preview server from `dashboard/`.
 
 ```sh

@@ -584,3 +584,57 @@ aside {
 .followups tr:last-child th[scope="row"] {
   border: 0;
 }
+
+/* Phones: wide tables keep their row label in view while scrolling, and
+   edge shadows show that more columns are hidden. */
+@media (max-width: 640px) {
+  .scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    background:
+      linear-gradient(to right, var(--surface) 30%, transparent) left / 32px
+        100% no-repeat local,
+      linear-gradient(to left, var(--surface) 30%, transparent) right / 32px
+        100% no-repeat local,
+      radial-gradient(
+          farthest-side at 0 50%,
+          color-mix(in srgb, var(--text) 22%, transparent),
+          transparent
+        )
+        left / 10px 100% no-repeat scroll,
+      radial-gradient(
+          farthest-side at 100% 50%,
+          color-mix(in srgb, var(--text) 22%, transparent),
+          transparent
+        )
+        right / 10px 100% no-repeat scroll;
+  }
+  .scroll table td:first-child,
+  .scroll table th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    padding-right: 10px;
+    max-width: 42vw;
+    white-space: normal;
+    box-shadow: 6px 0 6px -6px color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .scroll tbody tr:hover td:first-child,
+  .scroll tbody tr:hover th:first-child {
+    background: color-mix(in srgb, var(--muted) 10%, var(--surface));
+  }
+  .scroll .simple-effect:has([aria-pressed="true"]) td:first-child {
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  }
+  td,
+  th {
+    padding: 9px 10px;
+  }
+}
+.scroll-hint {
+  margin-top: -4px;
+}
+.scroll-hint::before {
+  content: "↔ ";
+}

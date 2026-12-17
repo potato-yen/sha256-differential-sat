@@ -580,6 +580,16 @@ try {
           ),
           name + " " + width,
         );
+        if (width === 390)
+          assert.deepEqual(
+            await follow.evaluate(() =>
+              [...document.querySelectorAll("article [role=img]")]
+                .filter((e) => e.scrollWidth > e.parentElement.clientWidth + 1)
+                .map((e) => e.getAttribute("aria-label")),
+            ),
+            [],
+            name + " charts fit a 390 px phone",
+          );
         if (name === "w5-holdout" && width === 390 && lang === "en") {
           const plot = follow.getByRole("img", { name: /Frozen W5 rule/ });
           const fits = await plot.evaluate((element) => {
@@ -610,6 +620,67 @@ try {
   }
 
   await follow.close();
+
+  // Desktop windows whose two-column cards are narrow (about 1150-1260 px)
+  // must keep the desktop chart layout.
+  await p.setViewportSize({ width: 1200, height: 900 });
+  for (const id of ["overview", "performance", "factorial", "solver"]) {
+    await visit(id);
+    // Wait until every chart has been resized to its card before checking.
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll("article [role=img]")].every(
+        (e) =>
+          Math.abs(
+            (e.querySelector("svg")?.getBoundingClientRect().width ?? 0) -
+              e.getBoundingClientRect().width,
+          ) < 1,
+      ),
+    );
+    assert((await p.locator("article [role=img]").count()) > 0, id);
+    assert.equal(
+      await p.locator("[data-compact]").count(),
+      0,
+      id + " uses the phone chart layout at 1200 px",
+    );
+  }
+
+  // SVG and PNG exports taken on a phone use the desktop layout.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await visit("overview");
+  await p.locator("[data-compact]").first().waitFor();
+  for (const format of ["svg", "png"]) {
+    const pending = p.waitForEvent("download");
+    await p.locator(".export").first().selectOption(format);
+    const file = await pending;
+    assert(file.suggestedFilename().endsWith("." + format));
+    if (format === "svg") {
+      const svg = await readFile(await file.path(), "utf8");
+      const width = Number(/<svg[^>]*\swidth="(\d+)"/.exec(svg)?.[1]);
+      assert(width >= 720, "phone SVG export width " + width);
+      assert(!/font-size:10px/.test(svg), "phone SVG export uses phone labels");
+      assert(!/ecmeta_/.test(svg), "phone SVG export has SSR metadata");
+    } else {
+      // PNG width from the IHDR chunk; exports are drawn at 2x.
+      const png = await readFile(await file.path());
+      assert(png.readUInt32BE(16) >= 1440, "phone PNG export width");
+    }
+  }
+
+  // Resizing one page across the breakpoint switches the chart layout, even
+  // where a phone frame and a two-column desktop frame are equally wide.
+  const compactCharts = () => p.locator("[data-compact]").count();
+  await p.setViewportSize({ width: 590, height: 844 });
+  await visit("overview");
+  await p.locator("[data-compact]").first().waitFor();
+  await p.setViewportSize({ width: 1440, height: 920 });
+  await p.waitForFunction(() => !document.querySelector("[data-compact]"));
+  assert.equal(await compactCharts(), 0, "1440 px after 590 px");
+  await p.setViewportSize({ width: 590, height: 844 });
+  await p.locator("[data-compact]").first().waitFor();
+  assert(
+    (await compactCharts()) === (await p.locator("article [role=img]").count()),
+    "590 px after 1440 px",
+  );
 
   for (const mobile of [false, true]) {
     await p.setViewportSize(
@@ -652,6 +723,22 @@ try {
           ),
           id,
         );
+        if (mobile)
+          assert.deepEqual(
+            await p.evaluate(() =>
+              [...document.querySelectorAll("article [role=img]")]
+                .filter(
+                  (e) =>
+                    !e.closest(".runtime") &&
+                    e.scrollWidth > e.parentElement.clientWidth + 1,
+                )
+                .map((e) => e.getAttribute("aria-label")),
+            ),
+            [],
+            id + " charts fit a 390 px phone",
+          );
+        if (mobile && id === "performance")
+          await p.locator(".runtime .scroll-hint").waitFor();
         await p.screenshot({
           path:
             "screenshots/" +

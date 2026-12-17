@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc" xml:lang="zh-Hant">
+<title id="title">八種設定的成功率與求解成本</title>
+<desc id="desc">比較正式實驗八種設定在固定時限下的成功百分比和 PAR2 秒數。左圖是線性百分比，右圖是對數秒數。001 的一百次量測全部逾時。開啟 B 的四種設定，其 PAR2 介於 2.09 到 4.81 秒。</desc>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#F6F8FC"/>
+<rect x="88" y="63" width="36" height="6" rx="3" fill="#4E4DB5"/>
+<text x="88" y="134" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="54" font-weight="700" fill="#13243E" text-anchor="start">八種設定的成功率與求解成本</text>
+<text x="90" y="185" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="25" font-weight="400" fill="#364C64" text-anchor="start">Kissat 4.0.4 · 每組 100 個共用種子 · 每次限時 300 秒</text>
+<rect x="90" y="224" width="1421" height="512" rx="18" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<text x="117" y="268" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="21" font-weight="700" fill="#364C64" text-anchor="start">組別</text>
+<text x="280" y="268" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="25" font-weight="700" fill="#13243E" text-anchor="start">時限內的驗證成功率</text>
+<text x="875" y="268" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="25" font-weight="700" fill="#13243E" text-anchor="start">PAR2（秒，對數刻度）</text>
+<text x="1460" y="268" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="18" font-weight="550" fill="#536980" text-anchor="end">較低較好</text>
+<rect x="109" y="318.0" width="1384" height="49" rx="5" fill="#F5F7FB"/>
+<rect x="109" y="419.4" width="1384" height="49" rx="5" fill="#F5F7FB"/>
+<rect x="109" y="520.8" width="1384" height="49" rx="5" fill="#F5F7FB"/>
+<rect x="109" y="622.2" width="1384" height="49" rx="5" fill="#F5F7FB"/>
+<line x1="836" y1="247" x2="836" y2="713" stroke="#D5DFEB" stroke-width="1.5" stroke-linecap="round"/>
+<text x="280.0" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">0%</text>
+<line x1="280.0" y1="321" x2="280.0" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="387.75" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">25%</text>
+<line x1="387.75" y1="321" x2="387.75" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="495.5" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">50%</text>
+<line x1="495.5" y1="321" x2="495.5" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="603.25" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">75%</text>
+<line x1="603.25" y1="321" x2="603.25" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="711.0" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">100%</text>
+<line x1="711.0" y1="321" x2="711.0" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="875.0" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">1</text>
+<line x1="875.0" y1="321" x2="875.0" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="1031.6666666666667" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">10</text>
+<line x1="1031.6666666666667" y1="321" x2="1031.6666666666667" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="1188.3333333333333" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">100</text>
+<line x1="1188.3333333333333" y1="321" x2="1188.3333333333333" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="1345.0" y="307" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="450" fill="#536980" text-anchor="middle">1000</text>
+<line x1="1345.0" y1="321" x2="1345.0" y2="714" stroke="#D5DFEB" stroke-width="1.2" stroke-linecap="round"/>
+<text x="117" y="350.0" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#254E7E" text-anchor="start">000</text>
+<text x="179" y="349.0" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="550" fill="#536980" text-anchor="start">基準組</text>
+<rect x="280" y="332.0" width="396.52" height="21" rx="4" fill="#254E7E"/>
+<text x="691.52" y="349.0" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">92%</text>
+<circle cx="1207.9178790624999" cy="342.0" r="7.5" fill="#254E7E"/>
+<text x="1222.9178790624999" y="349.0" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">133.355</text>
+<text x="117" y="400.7" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#91500A" text-anchor="start">001</text>
+<circle cx="280" cy="392.7" r="5" fill="#FFFFFF" stroke="#91500A" stroke-width="2.5"/>
+<text x="295.0" y="399.7" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#91500A" text-anchor="start">0%</text>
+<circle cx="1310.2436958934375" cy="392.7" r="7.5" fill="#91500A"/>
+<text x="1325.2436958934375" y="399.7" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#91500A" text-anchor="start">600.000</text>
+<text x="117" y="451.4" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#4E4DB5" text-anchor="start">010</text>
+<rect x="280" y="433.4" width="431.0" height="21" rx="4" fill="#4E4DB5"/>
+<text x="726.0" y="450.4" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">100%</text>
+<circle cx="962.9778876670375" cy="443.4" r="7.5" fill="#4E4DB5"/>
+<text x="977.9778876670375" y="450.4" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">3.644</text>
+<text x="117" y="502.1" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#4E4DB5" text-anchor="start">011</text>
+<rect x="280" y="484.1" width="431.0" height="21" rx="4" fill="#4E4DB5"/>
+<text x="726.0" y="501.1" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">100%</text>
+<circle cx="925.207097264367" cy="494.1" r="7.5" fill="#4E4DB5"/>
+<text x="940.207097264367" y="501.1" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">2.092</text>
+<text x="117" y="552.8" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#254E7E" text-anchor="start">100</text>
+<rect x="280" y="534.8" width="431.0" height="21" rx="4" fill="#254E7E"/>
+<text x="726.0" y="551.8" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">100%</text>
+<circle cx="1183.434303102048" cy="544.8" r="7.5" fill="#254E7E"/>
+<text x="1198.434303102048" y="551.8" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">93.053</text>
+<text x="117" y="603.5" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#254E7E" text-anchor="start">101</text>
+<rect x="280" y="585.5" width="431.0" height="21" rx="4" fill="#254E7E"/>
+<text x="726.0" y="602.5" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">100%</text>
+<circle cx="1176.0629303168694" cy="595.5" r="7.5" fill="#254E7E"/>
+<text x="1191.0629303168694" y="602.5" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#254E7E" text-anchor="start">83.498</text>
+<text x="117" y="654.2" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#4E4DB5" text-anchor="start">110</text>
+<rect x="280" y="636.2" width="431.0" height="21" rx="4" fill="#4E4DB5"/>
+<text x="726.0" y="653.2" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">100%</text>
+<circle cx="981.9159038775476" cy="646.2" r="7.5" fill="#4E4DB5"/>
+<text x="996.9159038775476" y="653.2" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">4.813</text>
+<text x="117" y="704.9000000000001" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#4E4DB5" text-anchor="start">111</text>
+<rect x="280" y="686.9000000000001" width="431.0" height="21" rx="4" fill="#4E4DB5"/>
+<text x="726.0" y="703.9000000000001" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">100%</text>
+<circle cx="931.2933811216319" cy="696.9000000000001" r="7.5" fill="#4E4DB5"/>
+<text x="946.2933811216319" y="703.9000000000001" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="start">2.287</text>
+<rect x="90" y="756" width="132" height="44" rx="22.0" fill="#E9EAFE"/>
+<text x="156.0" y="785.0" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#4E4DB5" text-anchor="middle">B 開啟</text>
+<text x="235" y="785" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="650" fill="#4E4DB5" text-anchor="start">四組的 PAR2 介於 2.09–4.81 秒</text>
+<rect x="854" y="756" width="132" height="44" rx="22.0" fill="#FCEFD9"/>
+<text x="920.0" y="785.0" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="650" fill="#91500A" text-anchor="middle">僅開 C</text>
+<text x="998" y="785" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="650" fill="#91500A" text-anchor="start">001 的 100 次求解皆逾時</text>
+<line x1="88" y1="826" x2="1512" y2="826" stroke="#D5DFEB" stroke-width="1.5" stroke-linecap="round"/>
+<text x="90" y="859" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="400" fill="#536980" text-anchor="start">資料來源　正式量測 runs.csv、manifest.json · 統計值已與正式報表核對</text>
+</svg>

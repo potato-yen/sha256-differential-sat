@@ -658,8 +658,29 @@ try {
       const width = Number(/<svg[^>]*\swidth="(\d+)"/.exec(svg)?.[1]);
       assert(width >= 720, "phone SVG export width " + width);
       assert(!/font-size:10px/.test(svg), "phone SVG export uses phone labels");
+      assert(!/ecmeta_/.test(svg), "phone SVG export has SSR metadata");
+    } else {
+      // PNG width from the IHDR chunk; exports are drawn at 2x.
+      const png = await readFile(await file.path());
+      assert(png.readUInt32BE(16) >= 1440, "phone PNG export width");
     }
   }
+
+  // Resizing one page across the breakpoint switches the chart layout, even
+  // where a phone frame and a two-column desktop frame are equally wide.
+  const compactCharts = () => p.locator("[data-compact]").count();
+  await p.setViewportSize({ width: 590, height: 844 });
+  await visit("overview");
+  await p.locator("[data-compact]").first().waitFor();
+  await p.setViewportSize({ width: 1440, height: 920 });
+  await p.waitForFunction(() => !document.querySelector("[data-compact]"));
+  assert.equal(await compactCharts(), 0, "1440 px after 590 px");
+  await p.setViewportSize({ width: 590, height: 844 });
+  await p.locator("[data-compact]").first().waitFor();
+  assert(
+    (await compactCharts()) === (await p.locator("article [role=img]").count()),
+    "590 px after 1440 px",
+  );
 
   for (const mobile of [false, true]) {
     await p.setViewportSize(

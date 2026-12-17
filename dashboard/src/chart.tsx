@@ -233,8 +233,20 @@ export function Chart({
   const ref = useRef<HTMLDivElement>(null),
     frame = useRef<HTMLDivElement>(null),
     chart = useRef<ec.EChartsType | null>(null),
-    [width, setWidth] = useState(0);
-  const compact = width > 0 && matchMedia(`(max-width: ${PHONE}px)`).matches,
+    [width, setWidth] = useState(0),
+    [phone, setPhone] = useState(
+      () => matchMedia(`(max-width: ${PHONE}px)`).matches,
+    );
+  // The frame can be equally wide on a phone and in a two-column desktop
+  // card, so follow the breakpoint itself, not only the frame width.
+  useEffect(() => {
+    const mq = matchMedia(`(max-width: ${PHONE}px)`),
+      change = () => setPhone(mq.matches);
+    change();
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, []);
+  const compact = width > 0 && phone,
     minWidth = compact && !keepMin ? 0 : min;
   useEffect(() => {
     const el = ref.current!,
@@ -269,15 +281,12 @@ export function Chart({
   // On a phone, render the desktop layout off screen for SVG and PNG exports.
   function exportSVG() {
     if (!compact) return chart.current!.renderToSVGString();
+    // A detached element with an explicit size, not SSR mode: SSR registers
+    // a global hook that adds metadata attributes to every chart's SVG.
     const c = ec.init(
-      null,
+      document.createElement("div"),
       { categoryAxis: {}, valueAxis: {} },
-      {
-        renderer: "svg",
-        ssr: true,
-        width: Math.max(min, EXPORT_WIDTH),
-        height,
-      },
+      { renderer: "svg", width: Math.max(min, EXPORT_WIDTH), height },
     );
     try {
       c.setOption(styled(option as Obj, option as Obj));
@@ -287,9 +296,7 @@ export function Chart({
     }
   }
   function save(ext: string) {
-    const svg = exportSVG(),
-      file = (exportMeta?.prefix ?? phase) + "-" + title + "." + ext;
-    if (ext === "svg") return download(file, svg, "image/svg+xml");
+    const file = (exportMeta?.prefix ?? phase) + "-" + title + "." + ext;
     if (ext === "json")
       return download(
         file,
@@ -306,6 +313,8 @@ export function Chart({
           2,
         ),
       );
+    const svg = exportSVG();
+    if (ext === "svg") return download(file, svg, "image/svg+xml");
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");

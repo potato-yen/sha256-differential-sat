@@ -152,6 +152,56 @@ function compactOption(option: Obj, width: number): Obj {
     legend,
   };
 }
+// Theme colours and defaults around a chart option. `base` is the option as
+// laid out (desktop or phone); the tooltip always comes from `option`.
+const styled = (base: Obj, option: Obj) => {
+  const style = {
+    axisLabel: { color: css("muted") },
+    nameTextStyle: { color: css("muted") },
+    axisLine: { lineStyle: { color: css("border") } },
+  };
+  const axisStyle = (a: unknown) => ({
+    ...style,
+    ...(a as object),
+    axisLabel: {
+      ...style.axisLabel,
+      ...(a as { axisLabel?: object }).axisLabel,
+    },
+    nameTextStyle: {
+      ...style.nameTextStyle,
+      ...(a as { nameTextStyle?: object }).nameTextStyle,
+    },
+  });
+  return {
+    animation: false,
+    backgroundColor: css("surface"),
+    textStyle: { color: css("text"), fontFamily: "system-ui" },
+    color: [css("accent"), css("ok")],
+    grid: { left: 62, right: 24, top: 36, bottom: 58 },
+
+    ...base,
+    tooltip: {
+      confine: true,
+      transitionDuration: 0,
+      backgroundColor: css("canvas"),
+      borderColor: css("border"),
+      textStyle: { color: css("text"), fontSize: 12 },
+      ...(option.tooltip as object),
+    },
+    xAxis: axisStyle(base.xAxis),
+    yAxis: axisStyle(base.yAxis),
+    legend: {
+      top: 0,
+      bottom: "auto",
+      selectedMode: false,
+      ...(base.legend as object),
+      textStyle: { ...(base.legend as Obj)?.textStyle, color: css("text") },
+    },
+  };
+};
+// Exports taken on a phone use the desktop layout at this width (or the
+// chart's minimum width, if larger), so a figure does not depend on the device.
+const EXPORT_WIDTH = 720;
 export const dot = (value: unknown, color: string) => ({
   value,
   itemStyle: { color },
@@ -208,61 +258,36 @@ export function Chart({
   }, []);
   useEffect(() => {
     const c = chart.current!;
-    const style = {
-      axisLabel: { color: css("muted") },
-      nameTextStyle: { color: css("muted") },
-      axisLine: { lineStyle: { color: css("border") } },
-    };
-    const axisStyle = (a: unknown) => ({
-      ...style,
-      ...(a as object),
-      axisLabel: {
-        ...style.axisLabel,
-        ...(a as { axisLabel?: object }).axisLabel,
-      },
-      nameTextStyle: {
-        ...style.nameTextStyle,
-        ...(a as { nameTextStyle?: object }).nameTextStyle,
-      },
-    });
     // A chart that keeps its minimum width lays out its labels for that width.
     const base = compact
       ? compactOption(option as Obj, Math.max(width, minWidth))
       : option;
-    c.setOption(
-      {
-        animation: false,
-        backgroundColor: css("surface"),
-        textStyle: { color: css("text"), fontFamily: "system-ui" },
-        color: [css("accent"), css("ok")],
-        grid: { left: 62, right: 24, top: 36, bottom: 58 },
-
-        ...base,
-        tooltip: {
-          confine: true,
-          transitionDuration: 0,
-          backgroundColor: css("canvas"),
-          borderColor: css("border"),
-          textStyle: { color: css("text"), fontSize: 12 },
-          ...(option.tooltip as object),
-        },
-        xAxis: axisStyle(base.xAxis),
-        yAxis: axisStyle(base.yAxis),
-        legend: {
-          top: 0,
-          bottom: "auto",
-          selectedMode: false,
-          ...(base.legend as object),
-          textStyle: { ...(base.legend as Obj)?.textStyle, color: css("text") },
-        },
-      },
-      true,
-    );
+    c.setOption(styled(base, option), true);
     c.off("click");
     if (click) c.on("click", (p) => click(p.value as number[]));
   }, [option, theme, click, compact, compact ? width : 0, minWidth]);
+  // On a phone, render the desktop layout off screen for SVG and PNG exports.
+  function exportSVG() {
+    if (!compact) return chart.current!.renderToSVGString();
+    const c = ec.init(
+      null,
+      { categoryAxis: {}, valueAxis: {} },
+      {
+        renderer: "svg",
+        ssr: true,
+        width: Math.max(min, EXPORT_WIDTH),
+        height,
+      },
+    );
+    try {
+      c.setOption(styled(option as Obj, option as Obj));
+      return c.renderToSVGString();
+    } finally {
+      c.dispose();
+    }
+  }
   function save(ext: string) {
-    const svg = chart.current!.renderToSVGString(),
+    const svg = exportSVG(),
       file = (exportMeta?.prefix ?? phase) + "-" + title + "." + ext;
     if (ext === "svg") return download(file, svg, "image/svg+xml");
     if (ext === "json")

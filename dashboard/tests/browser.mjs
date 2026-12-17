@@ -644,6 +644,23 @@ try {
     );
   }
 
+  // SVG and PNG exports taken on a phone use the desktop layout.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await visit("overview");
+  await p.locator("[data-compact]").first().waitFor();
+  for (const format of ["svg", "png"]) {
+    const pending = p.waitForEvent("download");
+    await p.locator(".export").first().selectOption(format);
+    const file = await pending;
+    assert(file.suggestedFilename().endsWith("." + format));
+    if (format === "svg") {
+      const svg = await readFile(await file.path(), "utf8");
+      const width = Number(/<svg[^>]*\swidth="(\d+)"/.exec(svg)?.[1]);
+      assert(width >= 720, "phone SVG export width " + width);
+      assert(!/font-size:10px/.test(svg), "phone SVG export uses phone labels");
+    }
+  }
+
   for (const mobile of [false, true]) {
     await p.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 920 },

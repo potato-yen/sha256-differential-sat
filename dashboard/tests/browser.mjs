@@ -621,6 +621,18 @@ try {
 
   await follow.close();
 
+  // Desktop windows whose two-column cards are narrow (about 1150-1260 px)
+  // must keep the desktop chart layout.
+  await p.setViewportSize({ width: 1200, height: 900 });
+  for (const id of ["overview", "performance", "factorial", "solver"]) {
+    await visit(id);
+    assert.equal(
+      await p.locator("[data-compact]").count(),
+      0,
+      id + " uses the phone chart layout at 1200 px",
+    );
+  }
+
   for (const mobile of [false, true]) {
     await p.setViewportSize(
       mobile ? { width: 390, height: 844 } : { width: 1440, height: 920 },

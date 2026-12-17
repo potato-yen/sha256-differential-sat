@@ -616,7 +616,12 @@ aside {
     z-index: 1;
     background: var(--surface);
     padding-right: 10px;
-    box-shadow: 1px 0 0 var(--border);
+    max-width: 42vw;
+    white-space: normal;
+    box-shadow: 6px 0 6px -6px color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .scroll tbody tr:hover td:first-child {
+    background: color-mix(in srgb, var(--muted) 10%, var(--surface));
   }
   td,
   th {

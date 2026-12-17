@@ -44,27 +44,48 @@ export const axis = (name: string, log = false) => ({
   scale: log,
   splitLine: { lineStyle: { color: css("border") } },
 });
-// Below this frame width (a phone in portrait) charts drop their desktop
-// minimum width and are laid out to fit instead of scrolling sideways.
-export const COMPACT = 430;
+// On a phone (viewport at most PHONE px, the CSS breakpoint for stacked
+// tables) charts drop their desktop minimum width and are laid out to fit
+// instead of scrolling sideways. Desktop windows never use this layout.
+export const PHONE = 640;
 type Obj = Record<string, any>;
-const one = (a: unknown): Obj => (a && !Array.isArray(a) ? (a as Obj) : {});
+const plain = (a: unknown): a is Obj =>
+  !!a && typeof a === "object" && !Array.isArray(a);
 const DEFAULT_GRID = { left: 62, right: 24, top: 36, bottom: 58 };
-// Tighter margins, smaller axis text, rotated crowded category labels and
-// scrollable legends, so a chart that fits a desktop card fits a phone.
+// Rough width of a 10 px label: mono-like digits and ASCII take ~6 px.
+const labelWidth = (s: unknown) => String(s).length * 6.2;
+// Tighter margins, smaller axis text, rotated or thinned crowded category
+// labels and scrollable legends, so a chart that fits a desktop card fits a
+// phone. Arrays of axes or grids are left as they are.
 function compactOption(option: Obj, width: number): Obj {
-  const grid = { ...DEFAULT_GRID, ...one(option.grid) };
-  const extra = { bottom: 0 };
-  const shrink = (a: Obj, horizontal: boolean) => {
-    if (!a || Array.isArray(a) || !Object.keys(a).length) return a;
-    const label: Obj = { ...a.axisLabel, fontSize: 10 };
-    const n = a.type === "category" ? (a.data?.length ?? 0) : 0;
-    if (horizontal && n) {
-      const room = (width - 40) / n;
-      if (n > 16 && room < 14) label.interval = "auto";
-      if (room < 46 && n <= 16) {
-        label.rotate = 40;
-        extra.bottom = 24;
+  const side = (v: unknown, cap: number) =>
+    typeof v === "number" ? Math.min(Math.round(v * 0.7), cap) : v;
+  const grid: Obj | null = plain(option.grid)
+    ? { ...DEFAULT_GRID, ...option.grid }
+    : !option.grid
+      ? { ...DEFAULT_GRID }
+      : null;
+  if (grid) {
+    grid.left = side(grid.left, 112);
+    grid.right = side(grid.right, 14);
+  }
+  const plot =
+    width -
+    (typeof grid?.left === "number" ? grid.left : 44) -
+    (typeof grid?.right === "number" ? grid.right : 14);
+  const shrink = (a: unknown, horizontal: boolean) => {
+    if (!plain(a) || !Object.keys(a).length) return a;
+    const label: Obj = { ...a.axisLabel, fontSize: 10, hideOverlap: true };
+    const data: unknown[] = a.type === "category" ? (a.data ?? []) : [];
+    if (horizontal && data.length) {
+      const room = plot / data.length,
+        widest = Math.max(...data.map(labelWidth));
+      if (widest > room - 4) {
+        if (room >= 14 && data.length <= 16) {
+          label.rotate = 40;
+          if (grid && typeof grid.bottom === "number")
+            grid.bottom += Math.min(40, Math.round(widest * 0.64) - 8);
+        } else label.interval = "auto";
       }
     }
     return {
@@ -76,29 +97,45 @@ function compactOption(option: Obj, width: number): Obj {
       nameTextStyle: { ...a.nameTextStyle, fontSize: 11 },
     };
   };
-  const xAxis = shrink(one(option.xAxis), true);
-  const yAxis = shrink(one(option.yAxis), false);
-  const side = (v: unknown, cap: number) =>
-    typeof v === "number" ? Math.min(Math.round(v * 0.7), cap) : v;
+  // Wrap the legend onto as many lines as it needs instead of paging it, so
+  // every series stays identifiable, and move the plot down to make room.
+  const given: Obj = plain(option.legend) ? option.legend : {};
+  const names: string[] = Array.isArray(given.data)
+    ? given.data.map((d: unknown) => (plain(d) ? d.name : d))
+    : (Array.isArray(option.series) ? option.series : [])
+        .map((s: Obj) => s?.name)
+        .filter((n: unknown) => typeof n === "string" && n);
+  const legend: Obj = {
+    ...given,
+    type: "plain",
+    left: 0,
+    right: 0,
+    itemGap: 8,
+    itemWidth: 18,
+    textStyle: { ...given.textStyle, fontSize: 11 },
+  };
+  if (given.show !== false && names.length) {
+    let rows = 1,
+      x = 0;
+    for (const name of [...new Set(names)]) {
+      const w = 18 + 5 + String(name).length * 6.8 + 8;
+      if (x && x + w > width) {
+        rows += 1;
+        x = 0;
+      }
+      x += w;
+    }
+    if (grid && typeof grid.top === "number")
+      grid.top = Math.max(grid.top, rows * 20 + 16);
+  }
+  const xAxis = shrink(option.xAxis, true),
+    yAxis = shrink(option.yAxis, false);
   return {
     ...option,
-    grid: {
-      ...grid,
-      left: side(grid.left, 112),
-      right: side(grid.right, 14),
-      bottom:
-        typeof grid.bottom === "number"
-          ? grid.bottom + extra.bottom
-          : grid.bottom,
-    },
+    ...(grid ? { grid } : {}),
     ...(option.xAxis ? { xAxis } : {}),
     ...(option.yAxis ? { yAxis } : {}),
-    legend: {
-      type: "scroll",
-      itemGap: 8,
-      ...option.legend,
-      textStyle: { fontSize: 11 },
-    },
+    legend,
   };
 }
 export const dot = (value: unknown, color: string) => ({
@@ -133,7 +170,7 @@ export function Chart({
     frame = useRef<HTMLDivElement>(null),
     chart = useRef<ec.EChartsType | null>(null),
     [width, setWidth] = useState(0);
-  const compact = width > 0 && width < COMPACT,
+  const compact = width > 0 && matchMedia(`(max-width: ${PHONE}px)`).matches,
     minWidth = compact && !keepMin ? 0 : min;
   useEffect(() => {
     const el = ref.current!,
@@ -168,6 +205,10 @@ export function Chart({
       axisLabel: {
         ...style.axisLabel,
         ...(a as { axisLabel?: object }).axisLabel,
+      },
+      nameTextStyle: {
+        ...style.nameTextStyle,
+        ...(a as { nameTextStyle?: object }).nameTextStyle,
       },
     });
     const base = compact ? compactOption(option as Obj, width) : option;
@@ -264,7 +305,11 @@ export function Chart({
           {t("Swipe sideways to see the whole chart", "左右滑動查看完整圖表")}
         </small>
       )}
-      <div ref={frame} className={minWidth ? "scroll" : "chart-frame"}>
+      <div
+        ref={frame}
+        className={minWidth ? "scroll" : "chart-frame"}
+        data-compact={compact || undefined}
+      >
         <div
           role="img"
           aria-label={title + " · " + note}

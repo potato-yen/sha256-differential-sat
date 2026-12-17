@@ -85,8 +85,10 @@ function compactOption(option: Obj, width: number): Obj {
   const shrink = (a: unknown, horizontal: boolean) => {
     if (!plain(a) || !Object.keys(a).length) return a;
     const label: Obj = { ...a.axisLabel, fontSize: 10, hideOverlap: true };
+    const fixed =
+      a.axisLabel?.interval !== undefined && a.axisLabel.interval !== 0;
     const data: unknown[] = a.type === "category" ? (a.data ?? []) : [];
-    if (horizontal && data.length) {
+    if (horizontal && data.length && !fixed) {
       const room = plot / data.length,
         widest = Math.max(...data.map(labelWidth));
       if (widest > room - 4) {
@@ -127,7 +129,9 @@ function compactOption(option: Obj, width: number): Obj {
     let rows = 1,
       x = 0;
     for (const name of [...new Set(names)]) {
-      const w = 18 + 5 + textWidth(String(name)) + 8;
+      // Icon (18 px; line and bar icons draw up to 24 px with the text gap),
+      // text and item gap, plus 2 px so the estimate never falls short.
+      const w = 18 + 6 + textWidth(String(name)) + 8 + 2;
       // The legend has 5 px padding on each side.
       if (x && x + w - 8 > width - 10) {
         rows += 1;

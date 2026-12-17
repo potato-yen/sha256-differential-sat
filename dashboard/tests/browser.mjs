@@ -636,6 +636,7 @@ try {
           ) < 1,
       ),
     );
+    assert((await p.locator("article [role=img]").count()) > 0, id);
     assert.equal(
       await p.locator("[data-compact]").count(),
       0,

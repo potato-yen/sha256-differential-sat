@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc" xml:lang="zh-Hant">
+<title id="title">兩個不同區塊，如何算是碰撞？</title>
+<desc id="desc">訊息 M 與 M′ 是兩個不同的 512 位元原始區塊，直接送入壓縮函數。兩條路徑各自從標準 IV 開始，跑第 0 至 17 步。當 256 位元的工作末態相同時，兩份區塊在此模型下構成碰撞。</desc>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#F6F8FC"/>
+<rect x="88" y="63" width="36" height="6" rx="3" fill="#4E4DB5"/>
+<text x="88" y="134" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="54" font-weight="700" fill="#13243E" text-anchor="start">兩個不同區塊，如何算是碰撞？</text>
+<text x="90" y="185" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="25" font-weight="400" fill="#364C64" text-anchor="start">兩份原始區塊使用同一個標準 IV，各跑 18 步，最後比對全部八個工作暫存器。</text>
+<polyline points="647,286 605,286 605,372 505,372 505,404" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="499.00,392.00 505,404 511.00,392.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="953,286 995,286 995,372 1095,372 1095,404" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1089.00,392.00 1095,404 1101.00,392.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="647" y="257" width="306" height="58" rx="29.0" fill="#E7F0FA"/>
+<text x="800.0" y="294.05" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="23" font-weight="650" fill="#254E7E" text-anchor="middle">共用 SHA-256 標準 IV</text>
+<polyline points="275,336 275,404" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="269.00,392.00 275,404 281.00,392.00" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="375,548 375,602" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="369.00,590.00 375,602 381.00,590.00" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="150" y="240" width="450" height="96" rx="18" fill="#E7F0FA" stroke="#BFD2E8" stroke-width="1.5"/>
+<text x="175" y="288" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#254E7E" text-anchor="start">原始區塊 M</text>
+<text x="175" y="325" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">512 bits</text>
+<rect x="150" y="404" width="450" height="144" rx="18" fill="#FFFFFF" stroke="#BFD2E8" stroke-width="1.5"/>
+<text x="175" y="451" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="30" font-weight="700" fill="#254E7E" text-anchor="start">SHA-256 壓縮 · 18 步</text>
+<text x="175" y="492" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="19" font-weight="600" fill="#364C64" text-anchor="start">第 0 步</text>
+<text x="575" y="492" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="19" font-weight="600" fill="#364C64" text-anchor="end">第 17 步</text>
+<rect x="177.0" y="506" width="14" height="14" rx="3" fill="#254E7E"/>
+<rect x="199.4" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="221.8" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="244.2" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="266.6" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="289.0" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="311.4" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="333.79999999999995" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="356.2" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="378.6" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="401.0" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="423.4" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="445.79999999999995" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="468.2" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="490.59999999999997" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="513.0" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="535.4" y="506" width="14" height="14" rx="3" fill="#BFD2E8"/>
+<rect x="557.8" y="506" width="14" height="14" rx="3" fill="#254E7E"/>
+<rect x="150" y="602" width="450" height="117" rx="18" fill="#E7F0FA" stroke="#BFD2E8" stroke-width="1.5"/>
+<text x="175" y="650" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#254E7E" text-anchor="start">M 的工作末態</text>
+<text x="175" y="687" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">a–h 共 256 bits</text>
+<polyline points="1325,336 1325,404" fill="none" stroke="#0B7168" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1319.00,392.00 1325,404 1331.00,392.00" fill="none" stroke="#0B7168" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1225,548 1225,602" fill="none" stroke="#0B7168" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1219.00,590.00 1225,602 1231.00,590.00" fill="none" stroke="#0B7168" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1000" y="240" width="450" height="96" rx="18" fill="#DDF5EF" stroke="#A9D9CF" stroke-width="1.5"/>
+<text x="1025" y="288" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#0B7168" text-anchor="start">原始區塊 M′</text>
+<text x="1025" y="325" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">512 bits</text>
+<rect x="1000" y="404" width="450" height="144" rx="18" fill="#FFFFFF" stroke="#A9D9CF" stroke-width="1.5"/>
+<text x="1025" y="451" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="30" font-weight="700" fill="#0B7168" text-anchor="start">SHA-256 壓縮 · 18 步</text>
+<text x="1025" y="492" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="19" font-weight="600" fill="#364C64" text-anchor="start">第 0 步</text>
+<text x="1425" y="492" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="19" font-weight="600" fill="#364C64" text-anchor="end">第 17 步</text>
+<rect x="1027.0" y="506" width="14" height="14" rx="3" fill="#0B7168"/>
+<rect x="1049.4" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1071.8" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1094.2" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1116.6" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1139.0" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1161.4" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1183.8" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1206.2" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1228.6" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1251.0" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1273.4" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1295.8" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1318.2" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1340.6" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1363.0" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1385.4" y="506" width="14" height="14" rx="3" fill="#A9D9CF"/>
+<rect x="1407.8" y="506" width="14" height="14" rx="3" fill="#0B7168"/>
+<rect x="1000" y="602" width="450" height="117" rx="18" fill="#DDF5EF" stroke="#A9D9CF" stroke-width="1.5"/>
+<text x="1025" y="650" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#0B7168" text-anchor="start">M′ 的工作末態</text>
+<text x="1025" y="687" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">a–h 共 256 bits</text>
+<line x1="604" y1="661" x2="754" y2="661" stroke="#667E98" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="846" y1="661" x2="996" y2="661" stroke="#667E98" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="800" cy="661" r="45" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="2"/>
+<text x="800" y="680" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="57" font-weight="550" fill="#4E4DB5" text-anchor="middle">=</text>
+<text x="800" y="748" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="26" font-weight="700" fill="#4E4DB5" text-anchor="middle">M ≠ M′ 且工作末態相同</text>
+<text x="90" y="792" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">區塊直接輸入壓縮函數，省略 padding。兩邊加回同一個 IV，壓縮輸出也會相同。</text>
+<line x1="88" y1="826" x2="1512" y2="826" stroke="#D5DFEB" stroke-width="1.5" stroke-linecap="round"/>
+<text x="90" y="859" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="400" fill="#536980" text-anchor="start">模型來源　實驗設計 · 18 步標準 IV 壓縮函數碰撞</text>
+</svg>

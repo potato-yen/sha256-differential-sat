@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc" xml:lang="zh-Hant">
+<title id="title">SHA-256 如何壓縮一個區塊？</title>
+<desc id="desc">區塊切成十六個 32 位元字，擴展成六十四個排程字。每一步以排程字和常數更新八個工作暫存器。最後逐字加回進入區塊時的鏈結狀態。第一個區塊使用標準 IV。</desc>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#F6F8FC"/>
+<rect x="88" y="63" width="36" height="6" rx="3" fill="#4E4DB5"/>
+<text x="88" y="134" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="54" font-weight="700" fill="#13243E" text-anchor="start">SHA-256 如何壓縮一個區塊？</text>
+<text x="90" y="185" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="25" font-weight="400" fill="#364C64" text-anchor="start">一個 512-bit 區塊搭配 256-bit 鏈結狀態，產生下一個 256-bit 鏈結狀態。</text>
+<polyline points="364,320 436,320" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="424.00,326.00 436,320 424.00,314.00" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="663,398 663,474" fill="none" stroke="#4E4DB5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="657.00,462.00 663,474 669.00,462.00" fill="none" stroke="#4E4DB5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="679" y="446" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="21" font-weight="650" fill="#4E4DB5" text-anchor="start">每步取 Wₜ</text>
+<polyline points="365,568 436,568" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="424.00,574.00 436,568 424.00,562.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="893,568 951,568" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="939.00,574.00 951,568 939.00,562.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1187,568 1219,568" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1207.00,574.00 1219,568 1207.00,562.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1274,568 1306,568" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1294.00,574.00 1306,568 1294.00,562.00" fill="none" stroke="#667E98" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="227,646 227,713 1247,713 1247,595" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1253.00,607.00 1247,595 1241.00,607.00" fill="none" stroke="#254E7E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="90" y="252" width="274" height="136" rx="18" fill="#E7F0FA" stroke="#BFD2E8" stroke-width="1.5"/>
+<text x="115" y="300" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#254E7E" text-anchor="start">訊息區塊</text>
+<text x="115" y="337" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">512 bits</text>
+<text x="115" y="369" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">切成 16 個 32-bit 字</text>
+<rect x="436" y="239" width="457" height="159" rx="18" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<text x="461" y="282" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#13243E" text-anchor="start">訊息排程</text>
+<rect x="460" y="303" width="154" height="40" rx="20.0" fill="#E7F0FA"/>
+<text x="537.0" y="330.35" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="21" font-weight="650" fill="#254E7E" text-anchor="middle">W₀ … W₁₅</text>
+<polyline points="627,323 665,323" fill="none" stroke="#667E98" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="653.00,329.00 665,323 653.00,317.00" fill="none" stroke="#667E98" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="676" y="303" width="189" height="40" rx="20.0" fill="#E9EAFE"/>
+<text x="770.5" y="330.35" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="21" font-weight="650" fill="#4E4DB5" text-anchor="middle">W₁₆ … W₆₃</text>
+<text x="462" y="371" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="450" fill="#364C64" text-anchor="start">前 16 字來自區塊，其餘由排程公式推得。</text>
+<rect x="90" y="490" width="275" height="156" rx="18" fill="#E7F0FA" stroke="#BFD2E8" stroke-width="1.5"/>
+<text x="115" y="538" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#254E7E" text-anchor="start">輸入鏈結狀態</text>
+<text x="115" y="575" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">8 個 32-bit 字</text>
+<text x="115" y="607" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">第一個區塊使用標準 IV</text>
+<rect x="436" y="474" width="457" height="191" rx="18" fill="#E9EAFE" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="461" y="520" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#4E4DB5" text-anchor="start">更新工作暫存器</text>
+<text x="461" y="559" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">使用 Wₜ、步常數 Kₜ 與目前的 a–h</text>
+<rect x="461" y="578" width="39" height="40" rx="7" fill="#4E4DB5" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="480.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#FFFFFF" text-anchor="middle">a</text>
+<rect x="508" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="527.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">b</text>
+<rect x="555" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="574.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">c</text>
+<rect x="602" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="621.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">d</text>
+<rect x="649" y="578" width="39" height="40" rx="7" fill="#4E4DB5" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="668.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#FFFFFF" text-anchor="middle">e</text>
+<rect x="696" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="715.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">f</text>
+<rect x="743" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="762.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">g</text>
+<rect x="790" y="578" width="39" height="40" rx="7" fill="#FFFFFF" stroke="#C6C9F2" stroke-width="1.5"/>
+<text x="809.5" y="606" font-family="&#x27;SF Mono&#x27;, Consolas, Menlo, monospace" font-size="23" font-weight="650" fill="#4E4DB5" text-anchor="middle">h</text>
+<text x="461" y="643" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="500" fill="#364C64" text-anchor="start">重算 a 與 e，其餘六個暫存器移位。</text>
+<rect x="951" y="506" width="236" height="124" rx="18" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<text x="976" y="554" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#13243E" text-anchor="start">64 步後的末態</text>
+<text x="976" y="591" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">a–h 共 256 bits</text>
+<circle cx="1247" cy="568" r="27" fill="#FFFFFF" stroke="#667E98" stroke-width="2"/>
+<text x="1247" y="579" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="36" font-weight="450" fill="#13243E" text-anchor="middle">+</text>
+<rect x="1306" y="506" width="205" height="124" rx="18" fill="#DDF5EF" stroke="#A9D9CF" stroke-width="1.5"/>
+<text x="1331" y="554" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="29" font-weight="700" fill="#0B7168" text-anchor="start">壓縮輸出</text>
+<text x="1331" y="591" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">256 bits</text>
+<text x="1063" y="692" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="20" font-weight="600" fill="#254E7E" text-anchor="middle">逐字加回輸入狀態（mod 2³²）</text>
+<text x="90" y="790" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="22" font-weight="450" fill="#364C64" text-anchor="start">完整雜湊會先做 padding，再逐區塊壓縮。每個區塊的輸出會接到下一區塊。</text>
+<line x1="88" y1="826" x2="1512" y2="826" stroke="#D5DFEB" stroke-width="1.5" stroke-linecap="round"/>
+<text x="90" y="859" font-family="Aptos, &#x27;PingFang TC&#x27;, &#x27;Microsoft JhengHei&#x27;, &#x27;Noto Sans TC&#x27;, &#x27;Helvetica Neue&#x27;, Arial, sans-serif" font-size="17" font-weight="400" fill="#536980" text-anchor="start">演算法來源　NIST FIPS 180-4 §6.2</text>
+</svg>

@@ -1,0 +1,444 @@
+% Part 4-5 slides for the recorded presentation. Build with `make` in this folder.
+% Numbers are taken from docs/experiments/ (formal and followups); see the source line on each slide.
+\documentclass[aspectratio=169,t]{beamer}
+\usetheme{report}
+\graphicspath{{build/figures/}}
+
+\tikzset{
+  para/.style={anchor=north west, inner sep=0, text width=#1, align=flush left, text=ink},
+}
+
+% One W-word deviation bar: x, y (baseline), label, count out of 100.
+\newcommand\wbar[4]{%
+  \node[txt, text=muted] at (#1,#2) {\px{20}\texttt{#3}};
+  \fill[track, rounded corners=0.5mm] (#1+7.5,#2-2.3) rectangle ++(25,2.6);
+  \ifnum#4>0 \fill[amber, rounded corners=0.5mm] (#1+7.5,#2-2.3) rectangle ++(25*#4/100,2.6);\fi
+  \node[anchor=base east, inner sep=0, text=ink] at (#1+38,#2) {\px{20}#4};
+}
+% One bit cell of a 32-bit word: bit, y (top), fill colour.
+\newcommand\bitcell[3]{%
+  \fill[#3, rounded corners=0.4mm] (12+31*4.2-#1*4.2+0.3,#2) rectangle ++(3.6,4.4);
+}
+\newcommand\word[3]{% y (top), set bits (comma list, navy), extra bits (comma list, amber)
+  \foreach \b in {0,...,31} {\bitcell{\b}{#1}{track}}
+  \foreach \b in {#2} {\bitcell{\b}{#1}{navy}}
+  \foreach \b in {#3} {\bitcell{\b}{#1}{amber}}
+}
+\newcommand\divider[3]{% part label, title, subtitle
+  \begin{frame}
+  \begin{canvas}
+    \fill[accent, rounded corners=0.3mm] (8.8,31) rectangle ++(3.6,0.6);
+    \node[txt, text=accent] at (8.8,39) {\px{28}\bfseries #1};
+    \node[txt] at (8.8,51) {\px{72}\bfseries #2};
+    \node[txt, text=sub] at (9,59.5) {\px{30}#3};
+  \end{canvas}
+  \end{frame}
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Part 4
+\divider{PART 4}{轉折點：總表背後的兩種 Pattern}{路徑符合率 0\%，不代表整條路徑都跑歪}
+
+% Recap of the formal results (figure from docs/report-figures).
+\begin{frame}[plain]
+\begin{canvas}
+  \node[anchor=north west, inner sep=0] at (0,0) {\includegraphics[width=\paperwidth]{05-formal-results.pdf}};
+\end{canvas}
+\end{frame}
+
+% 4-B and 4-C: what the 0% hides.
+\begin{frame}
+\begin{canvas}
+  \head{同樣是 0\%，背後的結構完全不同}{692 筆碰撞全部用 C 重算 18 步差分，再逐格對照 Table 1}
+
+  % 010
+  \draw[card] (8.8,24) rectangle (54,76);
+  \node[txt, text=navy] at (12.5,31.5) {\px{40}\cfg{010}};
+  \chip{43.5}{29.9}{navy}{只開 B}
+  \node[txt, text=sub] at (12.5,38.5) {\px{22}偏離集中在排程字 W4–W8};
+  \wbar{12.5}{45}{W4}{100}
+  \wbar{12.5}{50}{W5}{100}
+  \wbar{12.5}{55}{W6}{100}
+  \wbar{12.5}{60}{W7}{95}
+  \wbar{12.5}{65}{W8}{100}
+  \node[txt] at (12.5,72) {\px{22}\bfseries 100 筆成功 = 100 種 ΔW 模式};
+
+  % 011
+  \draw[card] (57.6,24) rectangle (102.4,76);
+  \node[txt, text=navy] at (61.3,31.5) {\px{40}\cfg{011}};
+  \chip{91.5}{29.9}{amber}{B + C}
+  \node[txt, text=sub] at (61.3,38.5) {\px{22}加上 C 之後，只剩兩個字偏離};
+  \wbar{61.3}{45}{W4}{0}
+  \wbar{61.3}{50}{W5}{0}
+  \wbar{61.3}{55}{W6}{100}
+  \wbar{61.3}{60}{W7}{0}
+  \wbar{61.3}{65}{W8}{99}
+  \node[txt] at (61.3,72) {\px{22}\bfseries 偏離範圍：五個字 → 兩個字};
+
+  % 100
+  \draw[card] (106,24) rectangle (151.2,76);
+  \node[txt, text=teal] at (109.7,31.5) {\px{40}\cfg{100}};
+  \chip{140.5}{29.9}{teal}{只開 A}
+  \node[txt, text=sub] at (109.7,38.5) {\px{22}每筆 162 格，只有兩種分數};
+  \fill[teal, rounded corners=0.5mm] (109.7,41.5) rectangle ++(10.4,5);
+  \fill[amber, rounded corners=0.5mm] (120.5,41.5) rectangle ++(26.9,5);
+  \node[text=white, font=\px{19}\bfseries] at (114.9,44) {28};
+  \node[text=white, font=\px{19}\bfseries] at (133.9,44) {72};
+  \node[txt, text=muted] at (109.7,50.5) {\px{18}162/162};
+  \node[anchor=base east, inner sep=0, text=muted] at (147.4,50.5) {\px{18}158/162：差 4 格};
+  \foreach \r/\n [count=\i] in {e/4,f/5,g/6,h/7} {
+    \node[fill=amberbg, text=amber, rounded corners=0.8mm, minimum width=8.2mm, minimum height=4.6mm,
+          inner sep=0, font=\px{19}\ttfamily\bfseries] (d\i) at (104.6+\i*9.2,53.5+\i*3) {Δ\r\n};
+  }
+  \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,2,3} {\draw[-{Stealth[length=1mm]}, amber] (d\i.east) -- (d\j.west);}
+  \node[txt] at (109.7,72) {\px{22}\bfseries 同一個差分被往後複製三次};
+
+  \foot{正式量測 seeds 101–200 · \texttt{010}、\texttt{011} 共 200 對碰撞彼此不重複 · 偏離數為 100 筆成功樣本中的筆數}
+\end{canvas}
+\end{frame}
+
+% 4-C: seed 104 and the step-4 carry.
+\begin{frame}
+\begin{canvas}
+  \head{seed 104：同一個模差分，不同的進位展開}{A 只規定 ΔW 的 XOR 值；e4 是六項模加，進位可以沿著差分位元往上延伸}
+
+  \node[txt, text=sub] at (12.3,26.5) {\px{22}Table 1　\texttt{Δe4 = 20040200}};
+  \word{28}{29,18,9}{}
+  \node[txt, text=sub] at (12.3,38) {\px{22}seed 104　\texttt{Δe4 = 200c0600}};
+  \word{39.5}{29,18,9}{19,10}
+  \foreach \b in {31,29,19,18,10,9,0} {
+    \node[anchor=base, inner sep=0, text=faint] at (12+31*4.2-\b*4.2+2.1,47.7) {\px{16}\b};
+  }
+  \node[anchor=base east, inner sep=0, text=amber] at (148.4,26.5) {\px{20}\bfseries 多出 bit 10、19};
+
+  \draw[card] (8.8,52) rectangle (54,78);
+  \node[txt] at (12.3,58) {\px{24}\bfseries ① A 不鎖進位};
+  \node[para=39mm, font=\px{20}] at (12.3,61) {
+    A 背景 400/400 筆都是\\[0.6mm]
+    $\delta e_4=\pm2^{9}\pm2^{18}\pm2^{29}\,(+2^{31})$\\[0.6mm]
+    例：$2^{9}=2^{10}-2^{9}$，\\ bits 9、10 一起翻轉};
+
+  \draw[card] (57.6,52) rectangle (102.4,78);
+  \node[txt] at (61.1,58) {\px{24}\bfseries ② 第 5 步把差異吸收掉};
+  \node[para=39mm, font=\px{20}] at (61.1,61) {
+    72 筆斜線樣本全都滿足\\[0.6mm]
+    $\delta\bigl(\Sigma_1(e_4)\boxplus\mathrm{Ch}\boxplus W_5\bigr)=2^{31}$\\[0.6mm]
+    與完整符合的樣本相同，\\ Δe5 起重新接回 Table 1};
+
+  \draw[card] (106,52) rectangle (151.2,78);
+  \node[txt] at (109.5,58) {\px{24}\bfseries ③ W5 八位元規則};
+  \node[para=39mm, font=\px{20}] at (109.5,61) {
+    $\lnot W_5[i]=\Sigma_1(e_4)[i]$\\[0.3mm]
+    $i\in\{3,4,7,12,16,18,23,25\}$\\[0.6mm]
+    排除 bit 30（事後挑選）\\
+    正式 \cfg{100}：28/28 通過、72/72 不通過};
+
+  \foot{\texttt{docs/experiments/formal/step4\_carry.md} · 事後分析；第 6–8 步如何吸收 f5、g6、h7 尚未逐項拆解}
+\end{canvas}
+\end{frame}
+
+% 4-D: four questions -> four batches.
+\begin{frame}
+\begin{canvas}
+  \head{四個追問，四批附加實驗}{效能上的反差加上兩個差分 Pattern，收斂成四個問題}
+  \foreach \i/\q/\b/\d [count=\k] in {
+    1/W5 八位元規則是真的算術結構，還是看舊資料事後湊出來的？/w5-holdout/凍結規則，用新種子重跑 A,
+    2/B 的加速是 Δa 還是 Δe 在扛？A 的減速集中在哪一個字？/b-decomposition/B 拆成 Ba、Be；B 逐一加入 W4–W8,
+    3/C 單開從哪裡開始卡？各背景下哪幾步影響速度與偏離？/c-context/32 條 C 按步驟拆成 6 個子集 × 4 種背景,
+    4/C 的加速來自 Table 2 選的位元，還是同結構的隨機位元也行？/c-random/5 組結構相同的隨機對照 R0–R4} {
+    \pgfmathsetmacro\y{24+(\k-1)*13.6}
+    \draw[card] (8.8,\y) rectangle (151.2,\y+11.4);
+    \node[circle, fill=accentbg, text=accent, minimum size=6.4mm, inner sep=0, font=\px{26}\bfseries] at (15,\y+5.7) {\i};
+    \node[anchor=west, inner sep=0, text=ink, font=\px{25}] at (21.5,\y+5.7) {\q};
+    \draw[-{Stealth[length=1.4mm]}, accentline, line width=0.3mm] (106,\y+5.7) -- (110,\y+5.7);
+    \node[anchor=base west, inner sep=0, text=accent, font=\px{23}\ttfamily\bfseries] at (112,\y+4.9) {\b};
+    \node[anchor=base west, inner sep=0, text=muted, font=\px{18}] at (112,\y+8.9) {\d};
+  }
+  \foot{附加實驗為探索性質，與正式八組分開記錄}
+\end{canvas}
+\end{frame}
+
+% ---------------------------------------------------------------- Part 5
+\divider{PART 5}{四批延伸實驗逐一拆解}{seeds 201–300 · 與正式結果分開報告}
+
+% 5.0: principles and naming.
+\begin{frame}
+\begin{canvas}
+  \head{實驗紀律與命名對照}{全新 seeds 201–300，同一台主機、同一份 Kissat 4.0.4、一致的基礎 CNF}
+
+  \foreach \v/\l/\c [count=\k] in {7{,}100/試次/ink, 6{,}038/驗證成功/teal, 1{,}062/逾時/amber, 64/組配對比較/accent} {
+    \pgfmathsetmacro\x{8.8+(\k-1)*21.4}
+    \draw[card] (\x,24) rectangle ++(19.6,15);
+    \node[txt, text=\c] at (\x+2.6,32.5) {\px{38}\bfseries \v};
+    \node[txt, text=muted] at (\x+2.6,36.6) {\px{18}\l};
+  }
+  \draw[card] (8.8,42) rectangle (92.2,78);
+  \foreach \t/\d [count=\k] in {
+    分開報告/與正式 800 組分開記錄、不合併統計，不回頭改正式結論,
+    驗證到底/0 筆 UNSAT、0 筆驗證錯誤，逐一核對每個原子條件,
+    描述性統計/配對 bootstrap 95\% 區間，未做多重比較校正} {
+    \pgfmathsetmacro\y{43+(\k-1)*10.8}
+    \node[circle, fill=accentbg, text=accent, minimum size=5mm, inner sep=0, font=\px{20}\bfseries] at (14.2,\y+5) {\k};
+    \node[txt] at (19.5,\y+4.4) {\px{24}\bfseries \t};
+    \node[txt, text=sub] at (19.5,\y+8.2) {\px{19}\d};
+  }
+
+  \draw[card] (95.8,24) rectangle (151.2,78);
+  \node[txt, text=muted] at (100,30.5) {\px{19}\bfseries 寫法};
+  \node[txt, text=muted] at (121,30.5) {\px{19}\bfseries 正式代號};
+  \foreach \n/\c [count=\k] in {none/000, C/001, B/010, B+C/011, A/100, A+C/101, A+B/110, A+B+C/111} {
+    \pgfmathsetmacro\y{33+(\k-1)*5.1}
+    \ifodd\k \fill[row, rounded corners=0.6mm] (98,\y) rectangle (149,\y+4.6);\fi
+    \node[txt, text=accent] at (100,\y+3.3) {\px{21}\cfg{\n}};
+    \node[txt, text=navy] at (121,\y+3.3) {\px{21}\cfg{\c}};
+  }
+  \node[para=50mm, text=muted, font=\px{16}] at (99,75) {拆解後的子集：\texttt{Ba}、\texttt{Be}、\texttt{Cs4}…\texttt{Cs10}、\texttt{R0}–\texttt{R4}};
+
+  \foot{6,038 依執行次數計：少數基準變體在不同批次重跑過}
+\end{canvas}
+\end{frame}
+
+% 5.1: W5 hold-out.
+\begin{frame}
+\begin{canvas}
+  \head{5.1\hspace{3mm}W5 規則：凍結之後，用新種子再驗一次}{八個位元索引在保留批次之前寫死在程式裡，不再調整}
+
+  \draw[card] (8.8,24) rectangle (62,62);
+  \node[txt] at (12.5,31) {\px{26}\bfseries 凍結的規則};
+  \node[para=46mm, font=\px{24}] at (12.5,35) {兩份訊息都滿足\\[1mm]
+    $\lnot W_5[i]=\Sigma_1(e_4)[i]$\\[0.6mm]
+    $i\in\{3,4,7,12,16,18,23,25\}$};
+  \node[para=46mm, text=sub, font=\px{20}] at (12.5,52) {通過 $\Leftrightarrow$ 完整符合 Table 1；\\ 不通過 $\Leftrightarrow$ 只偏離 Δe4 斜線};
+
+  \draw[card] (65.6,24) rectangle (151.2,62);
+  \foreach \h/\x in {n/100, 完整符合/114, 斜線/128, 其他/138.5, 反例/148} {
+    \node[anchor=base east, inner sep=0, text=muted] at (\x,31) {\px{19}\bfseries \h};
+  }
+  \fill[row, rounded corners=0.6mm] (68,34) rectangle (149,44);
+  \node[txt] at (70,38.3) {\px{22}\bfseries 正式 \texttt{100}};
+  \node[txt, text=muted] at (70,42) {\px{17}seeds 101–200 · 規則由此挑出};
+  \node[txt] at (70,50.3) {\px{22}\bfseries 保留驗證 \texttt{A}};
+  \node[txt, text=muted] at (70,54) {\px{17}seeds 201–300 · 規則已凍結};
+  \foreach \y/\a/\b/\c/\d/\e in {39.5/100/28/72/0/0, 51.5/100/34/66/0/0} {
+    \node[anchor=base east, inner sep=0] at (100,\y) {\px{24}\a};
+    \node[anchor=base east, inner sep=0, text=teal] at (114,\y) {\px{24}\bfseries\b};
+    \node[anchor=base east, inner sep=0, text=amber] at (128,\y) {\px{24}\bfseries\c};
+    \node[anchor=base east, inner sep=0] at (138.5,\y) {\px{24}\d};
+    \node[anchor=base east, inner sep=0, text=accent] at (148,\y) {\px{24}\bfseries\e};
+  }
+
+  \draw[card] (8.8,65) rectangle (78,78);
+  \node[txt, text=accent] at (12.5,73.3) {\px{34}\bfseries +998};
+  \node[para=44mm, text=sub, font=\px{19}] at (31,68.3) {另兩批不含 \texttt{Cs5} 的 A 背景變體\\ 互異新碰撞，同樣 0 反例};
+  \draw[card=amberline] (81.6,65) rectangle (151.2,78);
+  \node[para=63mm, text=amber, font=\px{20}] at (85,68.3) {\bfseries 零反例 ≠ 邏輯等價證明};
+  \node[para=63mm, text=sub, font=\px{18}] at (85,72.4) {只代表規則在這些樣本上還沒失效；這幾批共用同一組種子};
+
+  \foot{\texttt{docs/experiments/followups/w5-holdout} · 保留批次 100 筆與正式批次零重複 · 反例 = 通過卻偏離，或未通過卻符合}
+\end{canvas}
+\end{frame}
+
+% 5.2: B decomposition.
+\begin{frame}
+\begin{canvas}
+  \head{5.2\hspace{3mm}B 的加速主要來自 Δa}{空白背景下拆開 B；再在 B 上一次只加一個排程字}
+
+  \draw[card] (8.8,24) rectangle (78,78);
+  \node[txt] at (12.5,31) {\px{24}\bfseries 拆解 B：平均 PAR2（秒）};
+  \node[anchor=base east, inner sep=0, text=muted] at (74.5,31) {\px{17}中位衝突數};
+  \foreach \n/\v/\c/\m [count=\k] in {Ba/4.164/teal/35{,}196, B/3.900/accent/41{,}400, Be/12.706/amber/235{,}664, A+B/4.783/navy/69{,}764} {
+    \pgfmathsetmacro\y{36+(\k-1)*8}
+    \node[txt, text=\c] at (12.5,\y+3.2) {\px{22}\cfg{\n}};
+    \fill[\c, rounded corners=0.5mm] (25,\y) rectangle ++(\v*2.2,4.2);
+    \node[anchor=base west, inner sep=0, text=\c] at (25+\v*2.2+1.2,\y+3.2) {\px{21}\bfseries\v};
+    \node[anchor=base east, inner sep=0, text=sub] at (74.5,\y+3.2) {\px{20}\m};
+  }
+  \node[para=62mm, text=sub, font=\px{19}] at (12.5,68.5) {\cfg{Ba}→\cfg{B}：$-0.263$ 秒 $[-0.875,+0.336]$，54/46\\
+    \cfg{Be} 中位衝突約為 \cfg{Ba} 的 6.7 倍；\cfg{none} 為 113.459 秒};
+
+  \draw[card] (81.6,24) rectangle (151.2,78);
+  \node[txt] at (85.3,31) {\px{24}\bfseries 在 B 上逐一加入 ΔW};
+  \node[anchor=base east, inner sep=0, text=muted] at (148,31) {\px{17}配對 ΔPAR2 · 95\% 區間};
+  \foreach \n/\v/\ci/\h [count=\k] in {
+    B → B+W4/+0.101/{[-0.390, +0.575]}/0, B → B+W5/+0.077/{[-0.507, +0.674]}/0,
+    B → B+W6/+0.380/{[-0.120, +0.862]}/1, B → B+W7/+0.632/{[+0.017, +1.232]}/1,
+    B → B+W8/-0.095/{[-0.600, +0.425]}/0, B+W6 → A+B/+0.502/{[+0.099, +0.891]}/0,
+    B → A+B/+0.883/{[+0.438, +1.312]}/2} {
+    \pgfmathsetmacro\y{34.2+(\k-1)*5.4}
+    \ifnum\h=1 \fill[amberbg, rounded corners=0.6mm] (83.6,\y) rectangle (149.2,\y+4.8);\fi
+    \ifnum\h=2 \fill[navybg, rounded corners=0.6mm] (83.6,\y) rectangle (149.2,\y+4.8);\fi
+    \node[txt] at (85.3,\y+3.4) {\px{19}\texttt{\n}};
+    \node[anchor=base east, inner sep=0] at (122,\y+3.4) {\px{21}\bfseries$\v$};
+    \node[anchor=base east, inner sep=0, text=muted] at (148,\y+3.4) {\px{18}$\ci$};
+  }
+  \node[para=62mm, text=sub, font=\px{19}] at (85.3,74) {單加任何一個字都沒有重現 \cfg{A+B} 的減速};
+
+  \foot{\texttt{docs/experiments/followups/b-decomposition} · 「多字疊加造成摩擦」為工作假說：未測多字組合}
+\end{canvas}
+\end{frame}
+
+% 5.3 (a): none and B backgrounds.
+\begin{frame}
+\begin{canvas}
+  \head{5.3\hspace{3mm}C 按步驟拆開：不同背景，不同作用}{6 個子集分別放進 none、A、B、A+B 四種背景}
+
+  \draw[card] (8.8,24) rectangle (64,78);
+  \node[txt] at (12.5,31) {\px{24}\bfseries none 背景：成功數 /100};
+  \foreach \n/\c/\v [count=\k] in {none/0/94, Cs6/1/92, Cs9+Cs10/2/92, Cs8/3/41, Cs7/4/31, Cs4/8/1, Cs5/14/0, C/32/0} {
+    \pgfmathsetmacro\y{34+(\k-1)*4.9}
+    \node[txt, text=accent] at (12.5,\y+3) {\px{18}\cfg{\n}};
+    \node[anchor=base east, inner sep=0, text=muted] at (36,\y+3) {\px{16}\c 條};
+    \fill[track, rounded corners=0.4mm] (37.5,\y+0.6) rectangle ++(17,3);
+    \ifnum\v>0 \fill[navy, rounded corners=0.4mm] (37.5,\y+0.6) rectangle ++(17*\v/100,3);\fi
+    \node[anchor=base east, inner sep=0] at (61,\y+3) {\px{18}\v};
+  }
+  \node[para=50mm, text=amber, font=\px{16}] at (12.5,74) {位置、形式、條數一起變動：不推論門檻};
+
+  \draw[card] (67.6,24) rectangle (151.2,78);
+  \node[txt] at (71.3,31) {\px{24}\bfseries B 背景：W4–W8 偏離筆數 /100};
+  \foreach \w [count=\k] in {W4,W5,W6,W7,W8} {
+    \node[anchor=base, inner sep=0, text=muted] at (101+\k*8.6,36) {\px{18}\bfseries\texttt{\w}};
+  }
+  \foreach \n/\a/\b/\c/\d/\e [count=\k] in {
+    B/100/100/100/96/100, B+Cs4/0/100/100/95/100, B+Cs5/100/0/100/94/99, B+Cs6/100/100/99/91/99,
+    B+Cs7/100/100/100/0/99, B+Cs8/100/100/100/94/100, B+Cs9+Cs10/99/100/100/93/99, B+C/0/0/100/0/99} {
+    \pgfmathsetmacro\y{37.4+(\k-1)*4.3}
+    \ifodd\k \fill[row, rounded corners=0.5mm] (69.5,\y) rectangle (149.5,\y+3.9);\fi
+    \node[txt, text=accent] at (71.3,\y+2.85) {\px{18}\cfg{\n}};
+    \foreach \v [count=\j] in {\a,\b,\c,\d,\e} {
+      \ifnum\v=0
+        \node[fill=tealbg, text=teal, rounded corners=0.6mm, inner sep=0.6mm, font=\px{18}\bfseries] at (101+\j*8.6,\y+1.95) {0};
+      \else
+        \node[anchor=base, inner sep=0, text=sub] at (101+\j*8.6,\y+2.85) {\px{18}\v};
+      \fi
+    }
+  }
+  \node[para=78mm, text=sub, font=\px{17}] at (71.3,73) {\cfg{Cs7} 只寫 \texttt{e6[9,18,29,31]=1}，沒提到 W7，卻把 ΔW7 鎖成 0};
+
+  \foot{\texttt{docs/experiments/followups/c-context} · 各子集對應 Table 2 的一個步驟（\texttt{Cs9+Cs10} 為第 9、10 步）}
+\end{canvas}
+\end{frame}
+
+% 5.3 (b): B implies Cs9+Cs10.
+\begin{frame}
+\begin{canvas}
+  \head{5.3\hspace{3mm}B 已蘊含 Cs9+Cs10，加上去卻快了一倍多}{$e_8[31]=1$、$e_9[31]=1$，兩份訊息共四個單位子句}
+
+  \foreach \t/\d [count=\k] in {
+    {B 固定第 0–2、11–17 步零差分}/{IV 相同 $\Rightarrow$ $\Delta W_{0..2}=0$、$\Delta W_{12..17}=0$},
+    {代回訊息排程}/{$W_{16}=\sigma_1(W_{14})\boxplus W_9\boxplus\sigma_0(W_1)\boxplus W_0$ $\Rightarrow$ $\Delta W_9=0$\\ $W_{17}=\sigma_1(W_{15})\boxplus W_{10}\boxplus\sigma_0(W_2)\boxplus W_1$ $\Rightarrow$ $\Delta W_{10}=0$},
+    {第 9 步}/{$\Delta h_8=\Delta f_8=\texttt{80000000}$；要讓 $\Delta e_9=0$，\\ $\mathrm{Ch}$ 的 bit 31 必須翻轉 $\Leftrightarrow$ $e_8[31]=1$},
+    {第 10 步}/{$\Delta g_9=\texttt{80000000}$，其餘輸入為 0；\\ 要讓 $\Delta\mathrm{Ch}[31]=0$ $\Leftrightarrow$ $e_9[31]=1$}} {
+    \pgfmathsetmacro\y{23.5+(\k-1)*14.4}
+    \draw[card] (8.8,\y) rectangle (92,\y+13.2);
+    \node[circle, fill=accentbg, text=accent, minimum size=5.4mm, inner sep=0, font=\px{22}\bfseries] at (14.2,\y+6.6) {\k};
+    \node[txt] at (19.6,\y+4.5) {\px{22}\bfseries \t};
+    \node[para=70mm, text=sub, font=\px{18}] at (19.6,\y+6.2) {\d};
+    \ifnum\k<4 \draw[-{Stealth[length=1.2mm]}, accentline, line width=0.3mm] (14.2,\y+13.3) -- (14.2,\y+14.3);\fi
+  }
+
+  \draw[card=accentline] (95.6,23.5) rectangle (151.2,61.2);
+  \node[txt, text=muted] at (99.3,30) {\px{19}\cfg{B} → \cfg{B+Cs9+Cs10} · 平均 PAR2};
+  \node[txt, text=sub] at (99.3,40.5) {\px{40}3.930};
+  \node[txt, text=accent] at (121.5,40.5) {\px{40}→ \bfseries 1.692 s};
+  \node[para=48mm, text=ink, font=\px{20}] at (99.3,44) {配對差 $-2.238$ $[-2.632,-1.876]$\\ 94/6 個種子變快\\ 中位衝突 41,400 → 14,566（約 $-65\%$）\\ 比完整 \cfg{B+C}（2.126 s）還快};
+
+  \draw[card=amberline] (95.6,63.6) rectangle (151.2,79.4);
+  \node[para=48mm, text=amber, font=\px{19}] at (99.3,66) {\bfseries 沒有刪掉任何有效碰撞};
+  \node[para=48mm, text=sub, font=\px{17}] at (99.3,70) {加速原因是工作假說（未做求解器儀測）；未做「B+C 拿掉 Cs9+Cs10」消融};
+
+  \foot{\texttt{docs/FOLLOWUP\_OBSERVATION\_REPORT.md} · B 單開的 100 筆碰撞中，兩條條件本來就 100/100 成立}
+\end{canvas}
+\end{frame}
+
+% 5.3 (c): A+B background (optional in the script).
+\begin{frame}
+\begin{canvas}
+  \head{5.3\hspace{3mm}A+B 背景：大部分條件本來就成立}{完整 C 讓 PAR2 減半；四個步驟子集各自小幅加速}
+
+  \draw[card] (8.8,24) rectangle (62,78);
+  \node[txt, text=muted] at (12.5,31) {\px{19}\cfg{A+B} → \cfg{A+B+C} · 平均 PAR2};
+  \node[txt, text=sub] at (12.5,42) {\px{40}4.804};
+  \node[txt, text=accent] at (32,42) {\px{40}→ \bfseries 2.274};
+  \node[para=46mm, font=\px{21}] at (12.5,47) {配對差 $-2.530$ $[-2.758,-2.280]$\\ 99/1 個種子變快};
+
+  \draw[card] (65.6,24) rectangle (151.2,78);
+  \node[txt] at (69.3,31) {\px{24}\bfseries 不加 C 的 A+B 樣本中，C 條件自然成立的比例};
+  \foreach \v/\l/\c [count=\k] in {27/{條：100/100 成立}/teal, 2/{條（Cs5）：各 40/100}/navy, 3/{條（Cs8）：兩份訊息聯合只有 10/100}/amber} {
+    \pgfmathsetmacro\y{36+(\k-1)*9.8}
+    \node[txt, text=\c] at (69.3,\y+6) {\px{40}\bfseries\v};
+    \node[txt, text=sub] at (81,\y+5.4) {\px{22}\l};
+  }
+  \draw[rule, line width=0.15mm] (69.3,67) -- (147.5,67);
+  \node[para=78mm, text=sub, font=\px{20}] at (69.3,69) {最少自然成立的 \cfg{Cs8} 加上去，PAR2 幾乎沒動：$+0.081$ $[-0.222,+0.387]$};
+
+  \foot{\texttt{docs/experiments/followups/c-context} · 「本來就成立」是 100 筆樣本的觀察，不等於已證明的邏輯蘊含}
+\end{canvas}
+\end{frame}
+
+% 5.4: random controls.
+\begin{frame}
+\begin{canvas}
+  \head{5.4\hspace{3mm}換成隨機位元：有骨架時全部變慢}{R0–R4 保留條件數量、形式、步驟與作用的字，只換位元索引}
+
+  \draw[card] (8.8,24) rectangle (151.2,61);
+  \node[txt] at (12.5,30.5) {\px{22}\bfseries 相對基準的平均 PAR2 變化};
+  \node[circle, fill=accent, minimum size=2.4mm, inner sep=0] at (113,29.4) {};
+  \node[txt, text=sub] at (115,30.5) {\px{18}真 C};
+  \node[circle, fill=faint, fill opacity=0.55, minimum size=2.4mm, inner sep=0] at (126,29.4) {};
+  \node[txt, text=sub] at (128,30.5) {\px{18}R0–R4};
+  % axis: -60% .. +70% -> x 34 .. 147
+  \foreach \t in {-50,-25,0,25,50} {
+    \pgfmathsetmacro\x{86.15+\t*0.869}
+    \draw[rule, line width=0.15mm] (\x,34) -- (\x,55);
+    \node[anchor=base, inner sep=0, text=faint] at (\x,58.6) {\px{16}\t\%};
+  }
+  \draw[muted, line width=0.25mm] (86.15,34) -- (86.15,55);
+  \foreach \bg/\c/\rs/\r [count=\k] in {
+    A/-7.9/{42.9,24.3,30.1,45.2,32.7}/{+24.3 – +45.2\%},
+    B/-45.9/{37.4,33.0,36.0,34.8,62.7}/{+33.0 – +62.7\%},
+    A+B/-52.7/{10.4,7.5,4.9,8.3,16.1}/{+4.9 – +16.1\%}} {
+    \pgfmathsetmacro\y{38.5+(\k-1)*7.2}
+    \node[txt, text=accent] at (12.5,\y+1.2) {\px{22}\cfg{\bg}};
+    \foreach \v in \rs {
+      \node[circle, fill=faint, fill opacity=0.55, minimum size=2.6mm, inner sep=0] at (86.15+\v*0.869,\y) {};
+    }
+    \node[circle, fill=accent, minimum size=3mm, inner sep=0] (cdot) at (86.15+\c*0.869,\y) {};
+    \node[anchor=east, inner sep=0, text=accent, font=\px{19}\bfseries] at ([xshift=-1.2mm]cdot.west) {\c\%};
+    \node[anchor=west, inner sep=0, text=sub, font=\px{17}] at (86.15+65*0.869,\y) {};
+  }
+  \node[anchor=base west, inner sep=0, text=muted] at (12.5,58.6) {\px{16}\cfg{A} 的真 C 區間跨零};
+
+  \draw[card] (8.8,64) rectangle (78,78);
+  \node[para=64mm, font=\px{21}] at (12.5,66.8) {\bfseries none 背景：C 與 R0–R4 全部 0/100};
+  \node[para=64mm, text=sub, font=\px{18}] at (12.5,71.2) {300 秒內分不出高下；單開卡死不是 Table 2 位元專有};
+  \draw[card] (81.6,64) rectangle (151.2,78);
+  \node[para=64mm, font=\px{21}] at (85.3,66.8) {\bfseries A 背景完整路徑：34 → R 40–78 → C 100};
+  \node[para=64mm, text=sub, font=\px{18}] at (85.3,71.2) {對照擋掉部分進位卻仍慢 24–45\%：擋偏離 ≠ 變快};
+
+  \foot{\texttt{docs/experiments/followups/c-random} · 極性按文獻解挑選、只有 5 組：排名僅作描述，不代表任意隨機條件}
+\end{canvas}
+\end{frame}
+
+% Wrap-up: four answers.
+\begin{frame}
+\begin{canvas}
+  \head{四個追問的答案}{接著在 Part 6 收斂成三個重點}
+  \foreach \b/\a/\d [count=\k] in {
+    w5-holdout/新種子 0 反例，分類穩定在「完整」與「斜線」兩類/樣本內成立，不是等價證明,
+    b-decomposition/加速主要靠 Δa：Ba 4.16 秒 ≈ B 3.90 秒/單加一個 W 字都沒有重現 A+B 的減速,
+    c-context/B 下 Cs4、Cs5、Cs7 鎖住對應的字；Cs9+Cs10 冗餘卻快一倍多/none 下較重的子集逾時；A+B 下完整 C 讓 PAR2 減半,
+    c-random/有骨架時，隨機對照全部變慢，真 C 全部變快/對照 +4.9\% 到 +62.7\%；真 C 在 B 與 A+B 快約一半} {
+    \pgfmathsetmacro\y{24+(\k-1)*13.6}
+    \draw[card] (8.8,\y) rectangle (151.2,\y+11.4);
+    \node[circle, fill=accentbg, text=accent, minimum size=6.4mm, inner sep=0, font=\px{26}\bfseries] at (15,\y+5.7) {\k};
+    \node[anchor=base west, inner sep=0, text=accent, font=\px{21}\ttfamily\bfseries] at (21.5,\y+6.6) {\b};
+    \node[anchor=base west, inner sep=0, text=ink, font=\px{24}\bfseries] at (58,\y+5.2) {\a};
+    \node[anchor=base west, inner sep=0, text=sub, font=\px{19}] at (58,\y+9.2) {\d};
+  }
+  \foot{附加實驗為探索性質，統計僅作描述}
+\end{canvas}
+\end{frame}
+
+\end{document}

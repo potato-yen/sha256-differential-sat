@@ -1,0 +1,83 @@
+% Beamer theme matching docs/report-figures (1600 x 900 px, 1 px = 0.1 mm).
+\ProvidesPackage{beamerthemereport}
+
+\RequirePackage{fontspec}
+\RequirePackage{xeCJK}
+\RequirePackage{unicode-math}
+\RequirePackage{tikz}
+\RequirePackage{array}
+\usetikzlibrary{calc,arrows.meta}
+
+% Fonts: the SVGs ask for Aptos, then PingFang TC; macOS renders them in PingFang TC.
+\usefonttheme{professionalfonts}
+\IfFontExistsTF{PingFang TC}{%
+  \setsansfont{PingFang TC}[UprightFont=* Regular, BoldFont=* Semibold]
+  \setCJKsansfont{PingFang TC}[UprightFont=* Regular, BoldFont=* Semibold]
+  \setCJKmainfont{PingFang TC}[UprightFont=* Regular, BoldFont=* Semibold]
+}{%
+  \setCJKsansfont{Noto Sans CJK TC}
+  \setCJKmainfont{Noto Sans CJK TC}
+}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}}{}
+\setmathfont{FiraMath-Regular.otf}
+\setmathfont{STIXTwoMath-Regular.otf}[range={\boxplus}]
+
+% Size in SVG pixels: \px{25} is the size of 25 px text in the figures.
+\newcommand\px[1]{\fontsize{\fpeval{#1*0.28453}pt}{\fpeval{#1*0.28453*1.4}pt}\selectfont}
+
+% Palette taken from the report figures.
+\definecolor{bg}{HTML}{F6F8FC}
+\definecolor{ink}{HTML}{13243E}
+\definecolor{sub}{HTML}{364C64}
+\definecolor{muted}{HTML}{536980}
+\definecolor{faint}{HTML}{667E98}
+\definecolor{rule}{HTML}{D5DFEB}
+\definecolor{row}{HTML}{F4F7FC}
+\definecolor{track}{HTML}{EDF1F6}
+\definecolor{accent}{HTML}{4E4DB5}
+\definecolor{accentbg}{HTML}{E9EAFE}
+\definecolor{accentline}{HTML}{C6C9F2}
+\definecolor{navy}{HTML}{254E7E}
+\definecolor{navybg}{HTML}{E7F0FA}
+\definecolor{navyline}{HTML}{BFD2E8}
+\definecolor{teal}{HTML}{0B7168}
+\definecolor{tealbg}{HTML}{DDF5EF}
+\definecolor{tealline}{HTML}{A9D9CF}
+\definecolor{amber}{HTML}{91500A}
+\definecolor{amberbg}{HTML}{FCEFD9}
+\definecolor{amberline}{HTML}{EAD0A5}
+
+\setbeamercolor{background canvas}{bg=bg}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}{}
+\setbeamersize{text margin left=8.8mm, text margin right=8.8mm}
+
+% Every slide is drawn on an absolute canvas in SVG units: x right, y down, 1 unit = 10 px.
+\tikzset{
+  canvas/.style={remember picture, overlay, shift={(current page.north west)}, x=1mm, y=-1mm},
+  card/.style={fill=white, draw=#1, line width=0.15mm, rounded corners=1.8mm},
+  card/.default=rule,
+  txt/.style={anchor=base west, inner sep=0, text=ink, align=flush left},
+}
+\newenvironment{canvas}{\begin{tikzpicture}[canvas]}{\end{tikzpicture}}
+
+% Header as in the figures: accent bar, 54 px title, 25 px subtitle.
+\newcommand\head[2]{%
+  \fill[accent, rounded corners=0.3mm] (8.8,6.3) rectangle ++(3.6,0.6);
+  \node[txt] at (8.8,13.4) {\px{54}\bfseries #1};
+  \node[txt, text=sub] at (9,18.5) {\px{25}#2};
+}
+% Footer: rule, source line and page number.
+\newcommand\foot[1]{%
+  \draw[rule, line width=0.15mm] (8.8,82.6) -- (151.2,82.6);
+  \node[txt, text=muted] at (9,85.7) {\px{17}#1};
+  \node[anchor=base east, inner sep=0, text=faint] at (151.2,85.7) {\px{17}\insertframenumber};
+}
+% Small rounded label, as the "B 開啟" chips in the figures.
+\newcommand\chip[4]{% x, y (centre), colour, text
+  \node[fill=#3bg, text=#3, rounded corners=2.2mm, minimum height=4.4mm,
+        inner xsep=2.4mm, inner ysep=0, font=\px{21}\bfseries] at (#1,#2) {#4};
+}
+\newcommand\cfg[1]{\texttt{\bfseries #1}}

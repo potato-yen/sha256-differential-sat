@@ -1,6 +1,6 @@
-# Build the Part 4-5 slides: make (needs XeLaTeX, latexmk and Google Chrome).
+# Build the Part 4-5 slides: make (needs XeLaTeX and latexmk).
 FIGDIR := ../report-figures
-FIGS   := 05-formal-results
+FIGS   :=
 PDFS   := $(FIGS:%=build/figures/%.pdf)
 
 all: build/part4-5.pdf

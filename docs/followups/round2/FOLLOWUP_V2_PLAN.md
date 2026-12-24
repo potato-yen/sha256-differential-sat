@@ -18,9 +18,9 @@
 | 工作項 | 文件路徑 | 核心問題與職責 | 定案實驗規模 |
 |---|---|---|---|
 | **S0（前置共用）** | 本文件 §3.4 & §4.1 | 集中實作 `scripts/stats_v2.py`、`tests/test_stats_v2.py` 與 `Makefile` 整合，統一 P1／P2 統計方法並確保 Round 1 零迴歸 | 純函式庫與單元測試（無實驗 runs） |
-| **P1** | [`docs/FOLLOWUP_P1_CADICAL.md`](FOLLOWUP_P1_CADICAL.md) | 既有 $2^3$ 結論與 `B+Cs9+Cs10` 效應在 CaDiCaL 上是否穩健？Solver × A/B/C 交互作用為何？ | Pilot 45 runs + Formal **900 runs**（9 組 × 100 seeds）+ **Kissat Bridge 200 runs**（定案 D2） |
-| **P2** | [`docs/FOLLOWUP_P2_ABLATION.md`](FOLLOWUP_P2_ABLATION.md) | `Cs9`/`Cs10` 對 `B+C` 加速、`Cs5` 對 `A+C` 路徑收斂之必要性與個別貢獻為何？ | 兩小批共 **1,200 runs**（`ablation-bc` 800 + `ablation-ac` 400，seeds 301–400，定案 D3） |
-| **P3** | [`docs/FOLLOWUP_P3_LEVEL0_PROPAGATION.md`](FOLLOWUP_P3_LEVEL0_PROPAGATION.md) | 僅給 `B` 時，純 BCP、預設預處理與搜尋期能否在 decision level 0 推導 `e8[31]=1, e9[31]=1`？ | 靜態 BCP + 預處理掃描 + 20 seeds 搜尋期追蹤（約數分鐘；選配 D7 CaDiCaL `fixed()`） |
+| **P1** | [`docs/followups/round2/FOLLOWUP_P1_CADICAL.md`](FOLLOWUP_P1_CADICAL.md) | 既有 $2^3$ 結論與 `B+Cs9+Cs10` 效應在 CaDiCaL 上是否穩健？Solver × A/B/C 交互作用為何？ | Pilot 45 runs + Formal **900 runs**（9 組 × 100 seeds）+ **Kissat Bridge 200 runs**（定案 D2） |
+| **P2** | [`docs/followups/round2/FOLLOWUP_P2_ABLATION.md`](FOLLOWUP_P2_ABLATION.md) | `Cs9`/`Cs10` 對 `B+C` 加速、`Cs5` 對 `A+C` 路徑收斂之必要性與個別貢獻為何？ | 兩小批共 **1,200 runs**（`ablation-bc` 800 + `ablation-ac` 400，seeds 301–400，定案 D3） |
+| **P3** | [`docs/followups/round2/FOLLOWUP_P3_LEVEL0_PROPAGATION.md`](FOLLOWUP_P3_LEVEL0_PROPAGATION.md) | 僅給 `B` 時，純 BCP、預設預處理與搜尋期能否在 decision level 0 推導 `e8[31]=1, e9[31]=1`？ | 靜態 BCP + 預處理掃描 + 20 seeds 搜尋期追蹤（約數分鐘；選配 D7 CaDiCaL `fixed()`） |
 
 ---
 

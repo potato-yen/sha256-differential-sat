@@ -1,6 +1,6 @@
 # 專項計畫 P2：B+C 與 A+C 的指定約束消融實驗（1,200 runs）
 
-> **隸屬總計畫**：[`docs/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約、驗證紀律、統計方法假設、統一決策規則與 S0 `scripts/stats_v2.py` API 契約見總計畫 §3，模組所有權與凍結介面見 §4.1，本文件僅記載 P2 專屬設計與實作細節）。
+> **隸屬總計畫**：[`docs/followups/round2/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約、驗證紀律、統計方法假設、統一決策規則與 S0 `scripts/stats_v2.py` API 契約見總計畫 §3，模組所有權與凍結介面見 §4.1，本文件僅記載 P2 專屬設計與實作細節）。
 > **狀態**：已定案（已完成兩輪獨立審查修訂並獲使用者確認，準備進入實作階段）。
 
 ---
@@ -107,14 +107,14 @@ Round 1 的 `c-context` 實驗（seeds 201–300）測試了將 Group C 各步�
 1. 保留 `PLANS` 原封不動，新增獨立字典 **`V2_PLANS`**（與 helper `ALL_PLANS = {**PLANS, **V2_PLANS}`）。
 2. 定義 `FOLLOWUP_V2_SEEDS = tuple(range(301, 401))`、`PRIOR_SEEDS = tuple(range(101, 301))` 與 `BRIDGE_SEEDS = tuple(range(101, 201))`。
 3. 在 `V2_PLANS` 註冊三個計畫：
-   - `"ablation-bc"`（8 變體）：聲明 `variants`、`contrasts`、`primary_contrasts`（`c1, c2, c3`）、`replication_contrasts`（`r1, r2`）、`secondary_contrasts`（4 條單步＋`c2−r2` 交互）、`path_contrasts`、`disjoint_from=PRIOR_SEEDS`、`default_seeds=FOLLOWUP_V2_SEEDS`、`source="docs/FOLLOWUP_P2_ABLATION.md"`。
-   - `"ablation-ac"`（4 變體）：聲明 `variants`、`contrasts`、`primary_contrasts`（`a1, a2, a3`）、`replication_contrasts`、`path_contrasts`、`rule_variants=("A", "A+Cs4+Cs6+Cs7+Cs8+Cs9+Cs10")`、`disjoint_from=PRIOR_SEEDS`、`default_seeds=FOLLOWUP_V2_SEEDS`、`source="docs/FOLLOWUP_P2_ABLATION.md"`。
-   - `"kissat-bridge"`（2 變體 `B`, `B+Cs9+Cs10`，供 P1 執行 D2 橋接批）：`primary_contrasts=(("B", "B+Cs9+Cs10"),)`、`disjoint_from=()`、`default_seeds=BRIDGE_SEEDS`、`source="docs/FOLLOWUP_P1_CADICAL.md"`。
+   - `"ablation-bc"`（8 變體）：聲明 `variants`、`contrasts`、`primary_contrasts`（`c1, c2, c3`）、`replication_contrasts`（`r1, r2`）、`secondary_contrasts`（4 條單步＋`c2−r2` 交互）、`path_contrasts`、`disjoint_from=PRIOR_SEEDS`、`default_seeds=FOLLOWUP_V2_SEEDS`、`source="docs/followups/round2/FOLLOWUP_P2_ABLATION.md"`。
+   - `"ablation-ac"`（4 變體）：聲明 `variants`、`contrasts`、`primary_contrasts`（`a1, a2, a3`）、`replication_contrasts`、`path_contrasts`、`rule_variants=("A", "A+Cs4+Cs6+Cs7+Cs8+Cs9+Cs10")`、`disjoint_from=PRIOR_SEEDS`、`default_seeds=FOLLOWUP_V2_SEEDS`、`source="docs/followups/round2/FOLLOWUP_P2_ABLATION.md"`。
+   - `"kissat-bridge"`（2 變體 `B`, `B+Cs9+Cs10`，供 P1 執行 D2 橋接批）：`primary_contrasts=(("B", "B+Cs9+Cs10"),)`、`disjoint_from=()`、`default_seeds=BRIDGE_SEEDS`、`source="docs/followups/round2/FOLLOWUP_P1_CADICAL.md"`。
 
 ### Step 2：微調 `scripts/run_followup.py` 支援 `V2_PLANS`
 1. CLI `--plan` 的 `choices` 改讀 `sorted(ALL_PLANS)`。
 2. 種子預設改為：`seeds = list(args.seeds or plan.get("default_seeds", DEFAULT_SEEDS))`，並確保無論走 `--seeds` 或 `default_seeds` 皆執行 `disjoint_from` 重疊檢查；更新 `--seeds` help 文字。
-3. `manifest["source"]` 改讀 `plan.get("source", "docs/FOLLOWUP_DESIGN.md")`，且僅當 plan 定義 V2 family 欄位時才寫入 manifest，確保 Round 1 舊 plan 的 manifest 鍵值與內容完全不變（不寫入 CaDiCaL 專屬欄位）。
+3. `manifest["source"]` 改讀 `plan.get("source", "docs/followups/round1/FOLLOWUP_DESIGN.md")`，且僅當 plan 定義 V2 family 欄位時才寫入 manifest，確保 Round 1 舊 plan 的 manifest 鍵值與內容完全不變（不寫入 CaDiCaL 專屬欄位）。
 
 ### Step 3：於 `scripts/summarize_followup.py` 新增 V2 報表模式（唯讀匯入 `scripts/stats_v2.py`）
 > **關鍵相容防範**：既有 `summarize_followup.report()` 寫死 `"post hoc, no multiple-comparison correction ... not evidence of significance"`，且 `prepare_followup_data.py` 會逐位元組比對 Round 1 四份 `report.md`。

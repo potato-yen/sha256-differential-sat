@@ -1,10 +1,10 @@
 # 18-step SHA-256 差分約束實驗設計
 
-本實驗比較 A、B、C 三類靜態差分約束對 Kissat 求解的影響。各組共用相同的碰撞模型，兩個相異的 512-bit 原始區塊從相同的標準 IV 開始，經 18 步 SHA-256 壓縮後，八個工作暫存器相等。區塊直接交給 `sha256_compress`，省略 padding。模型與評估指標沿用[研究提案](proposal/Inforrmation_Security_Final_Proposal.tex)。
+本實驗比較 A、B、C 三類靜態差分約束對 Kissat 求解的影響。各組共用相同的碰撞模型，兩個相異的 512-bit 原始區塊從相同的標準 IV 開始，經 18 步 SHA-256 壓縮後，八個工作暫存器相等。區塊直接交給 `sha256_compress`，省略 padding。模型與評估指標沿用[研究提案](../proposal/Inforrmation_Security_Final_Proposal.tex)。
 
 ## 如何採用論文的方法
 
-Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCaL、加入 programmatic propagation，以及同時加入 propagation 與 inconsistency blocking。每個設定共用 10 個 seeds，每次上限 500,000 秒。本文採用其中的共用 seeds 與一致時間上限來比較八組靜態約束。本專題使用固定 IV 和 Kissat，論文的執行時間只作為原實驗的背景。［[原文 §6.2](https://arxiv.org/html/2406.20072v1#S6.SS2)、[文獻驗證報告](validation/alamgir2024.md)］
+Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCaL、加入 programmatic propagation，以及同時加入 propagation 與 inconsistency blocking。每個設定共用 10 個 seeds，每次上限 500,000 秒。本文採用其中的共用 seeds 與一致時間上限來比較八組靜態約束。本專題使用固定 IV 和 Kissat，論文的執行時間只作為原實驗的背景。［[原文 §6.2](https://arxiv.org/html/2406.20072v1#S6.SS2)、[文獻驗證報告](../validation/alamgir2024.md)］
 
 ## 八組設定
 
@@ -19,14 +19,14 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 | `110` | 開 | 開 | 關 |
 | `111` | 開 | 開 | 開 |
 
-- **A** 使用 Table 1 的 `W[0..17]` XOR 差分。`W16`、`W17` 由實際排程計算。判斷差分條件是否冗餘，須驗證其能由既有條件推出。這條路徑的前 16 字條件要求 `W16`、`W17` 各自的所有排程輸入在兩份訊息間相同，因此兩個擴展字的零差分已被隱含。主實驗仍保留這兩項，以符合提案的 A 組定義。［[提案的約束分組](proposal/Inforrmation_Security_Final_Proposal.tex#L160)、[Table 1 的測試資料](../tests/test_literature_collisions.c#L15)、[Sanadhya & Sarkar 原文](references/2008-142.pdf)］
-- **B** 使用 Table 1 每步更新後的 `a`、`e` XOR 差分。其餘暫存器的差分可由移位更新關係推出，驗證階段仍比對完整 Table 1。［[trace 介面](../include/sha256.h#L29)、[文獻碰撞測試](../tests/test_literature_collisions.c)］
-- **C** 使用 Table 2 中經核准的 32 條位元條件，對兩份訊息各套用同一份清單。兩組已知碰撞均符合 C。所選條件、來源與索引見編碼規格。原文的歧義、未通過條件與替代解讀見驗證報告。［[C 組規格](cnf_encoding_spec.md#c-組來源)、[Table 2 驗證報告](validation/table2_auxiliary_conditions.md)］
+- **A** 使用 Table 1 的 `W[0..17]` XOR 差分。`W16`、`W17` 由實際排程計算。判斷差分條件是否冗餘，須驗證其能由既有條件推出。這條路徑的前 16 字條件要求 `W16`、`W17` 各自的所有排程輸入在兩份訊息間相同，因此兩個擴展字的零差分已被隱含。主實驗仍保留這兩項，以符合提案的 A 組定義。［[提案的約束分組](../proposal/Inforrmation_Security_Final_Proposal.tex#L160)、[Table 1 的測試資料](../../tests/test_literature_collisions.c#L15)、[Sanadhya & Sarkar 原文](../references/2008-142.pdf)］
+- **B** 使用 Table 1 每步更新後的 `a`、`e` XOR 差分。其餘暫存器的差分可由移位更新關係推出，驗證階段仍比對完整 Table 1。［[trace 介面](../../include/sha256.h#L29)、[文獻碰撞測試](../../tests/test_literature_collisions.c)］
+- **C** 使用 Table 2 中經核准的 32 條位元條件，對兩份訊息各套用同一份清單。兩組已知碰撞均符合 C。所選條件、來源與索引見編碼規格。原文的歧義、未通過條件與替代解讀見驗證報告。［[C 組規格](../encoding/cnf_encoding_spec.md#c-組來源)、[Table 2 驗證報告](../validation/table2_auxiliary_conditions.md)］
 
 ## 實作介面與驗收
 
-1. **採用現有的 DIMACS 編碼。** 各組已使用相同基底子句、共用輔助變數定義與變數映射，依 `A`、`B`、`C` 的固定順序附加啟用的條件子句。正式量測前，用基底與映射的雜湊值及附加子句數核對每組輸入。［[CNF 編碼規格](cnf_encoding_spec.md)］
-2. **重用 C 參考實作做正確性檢查。** 既有固定輸入測試以兩組已知碰撞核對八組設定的解碼與 trace，並檢查輸入相同或末態不同的反例。C 組的子句也已逐條比對。這些固定輸入測試單獨執行，正式量測使用未固定訊息的設定。［[C API](../include/sha256.h#L24)、[CNF 測試](../tests/test_cnf.py)］
+1. **採用現有的 DIMACS 編碼。** 各組已使用相同基底子句、共用輔助變數定義與變數映射，依 `A`、`B`、`C` 的固定順序附加啟用的條件子句。正式量測前，用基底與映射的雜湊值及附加子句數核對每組輸入。［[CNF 編碼規格](../encoding/cnf_encoding_spec.md)］
+2. **重用 C 參考實作做正確性檢查。** 既有固定輸入測試以兩組已知碰撞核對八組設定的解碼與 trace，並檢查輸入相同或末態不同的反例。C 組的子句也已逐條比對。這些固定輸入測試單獨執行，正式量測使用未固定訊息的設定。［[C API](../../include/sha256.h#L24)、[CNF 測試](../../tests/test_cnf.py)］
 3. **用 Python 編排，用 C 驗證。** 未固定輸入執行器於批次初始化時核對共用 `mapping.json`、基底子句雜湊，以及各組 CNF 的附加子句內容與順序是否完全符合啟用的 `A`、`B`、`C` 條件，再按配置與 seed 啟動 Kissat 並保存原始日誌。每筆 `SAT` 依 `mapping.json` 還原兩份 512-bit 訊息區塊 `M1`、`M2`，交由 `build/cnf_trace_driver --verify-pair` 獨立驗證 `M1 != M2`、18 步 `working` 與 `output` 相等及啟用約束無誤，同時記錄完整 Table 1（162 字）與選定 C（64 條位元條件）的符合結果。若無法解碼或 C 驗證失敗，該筆標為 `ERROR` 並保留錯誤訊息；若已知見證所屬的配置回傳 `UNSAT`，保留紀錄並於報表提示先排除編碼與工具問題。
 
 ## 試跑與正式量測
@@ -41,7 +41,7 @@ Alamgir 等人在 20–38 步的 semi-free-start 模型上，比較原版 CaDiCa
 
 - **成功率**為時限內取得且通過 C 驗證的碰撞次數，除以該組的量測次數。**PAR2** 對成功筆使用實際求解秒數，其餘筆使用兩倍 timeout，再取平均。超時後正常結束的 SAT 另計為 `Late SAT`，保留供診斷並扣除於時限內成功數。報表呈現各組的結果狀態計數與成功時間分布；當來源 CSV 包含驗證欄位時，另以時限內驗證成功的碰撞為分母輸出 `output`、完整 Table 1 與選定 C 的符合率（零成功時標為 `—`），並彙整各組 `conflicts`、`decisions`、`propagations` 中位數與最大記憶體用量，各自標明有效樣本數 `n`（缺失值維持缺失，不以 `0` 補值）。
 - **主效應與交互作用**在完整八組設計下以共用 seed 做配對。估計 A 的主效應時，在每個 seed 內比較 `100−000`、`101−001`、`110−010`、`111−011`，再取平均。估計 A×B 時，比較 B 開啟與關閉時 A 的效應，並在 C 的兩種狀態下取平均。成功率用百分點、PAR2 用秒呈現。若採用 bootstrap 區間，以 seed 為重抽樣單位，保留每個 seed 的各組觀測。分析方法在正式量測前固定。
-- **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組縮減備案，報表不計算完整因子效應，僅輸出探索性循序對比（exploratory sequential contrasts：`000 → 010`、`010 → 110`、`110 → 111`），且不可解讀為獨立主效應或交互作用。［[提案的八組設計與縮減備案](proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
+- **解讀範圍**限於固定的 18-step 模型、編碼與資源。共用 timeout 下全部或多數配置都逾時，表示該預算下測得的辨識力有限。若啟用提案的 `000 → 010 → 110 → 111` 四組縮減備案，報表不計算完整因子效應，僅輸出探索性循序對比（exploratory sequential contrasts：`000 → 010`、`010 → 110`、`110 → 111`），且不可解讀為獨立主效應或交互作用。［[提案的八組設計與縮減備案](../proposal/Inforrmation_Security_Final_Proposal.tex#L179)］
 
 ## 固定輸入驗收紀錄
 
@@ -64,7 +64,7 @@ python3 -m scripts.run_fixed_input_checks build/fixed-input-checks \
 
 ## 批次執行未固定輸入實驗
 
-使用 [未固定輸入執行器](../scripts/run_experiment.py) 執行試跑（`pilot`）或正式量測（`formal`）。程式會在輸出目錄下產生並核對 `cnf/`（`mapping.json` 與 `abc-000.cnf`–`abc-111.cnf`）、正式環境 `manifest.json`、逐次原始日誌與 `runs.csv`。
+使用 [未固定輸入執行器](../../scripts/run_experiment.py) 執行試跑（`pilot`）或正式量測（`formal`）。程式會在輸出目錄下產生並核對 `cnf/`（`mapping.json` 與 `abc-000.cnf`–`abc-111.cnf`）、正式環境 `manifest.json`、逐次原始日誌與 `runs.csv`。
 
 ```sh
 make build/cnf_trace_driver
@@ -80,7 +80,7 @@ python3 -m scripts.run_experiment build/pilot-18 \
 
 ## 從逐次資料重算報告
 
-使用 [報表工具](../scripts/summarize_experiment.py) 讀取同一階段的 JSON manifest 與 CSV。工具讀取已有的量測紀錄，由來源資料提供 SAT 的獨立驗證結果。
+使用 [報表工具](../../scripts/summarize_experiment.py) 讀取同一階段的 JSON manifest 與 CSV。工具讀取已有的量測紀錄，由來源資料提供 SAT 的獨立驗證結果。
 
 ```sh
 python3 scripts/summarize_experiment.py manifest.json runs.csv

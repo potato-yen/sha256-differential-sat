@@ -14,9 +14,9 @@ make test-cnf-kissat KISSAT=/path/to/kissat
 
 ## 模型與子句配置
 
-兩份獨立的 512-bit 原始區塊各使用同一標準 IV，執行 SHA-256 壓縮 steps 0–17。初始狀態的步號為 −1，`after_step[t]` 為第 `t` 步執行後的狀態。基礎 CNF 以一個 OR 要求原始區塊至少一位不同，並要求步後狀態 17 的 256 位元相等。在固定 IV 下，工作狀態相等與 feed-forward 相等互為充要條件。此模型使用單區塊壓縮，無 padding。 [FIPS 180-4 §6.2.2](https://doi.org/10.6028/NIST.FIPS.180-4) · [C 參考介面](../include/sha256.h)
+兩份獨立的 512-bit 原始區塊各使用同一標準 IV，執行 SHA-256 壓縮 steps 0–17。初始狀態的步號為 −1，`after_step[t]` 為第 `t` 步執行後的狀態。基礎 CNF 以一個 OR 要求原始區塊至少一位不同，並要求步後狀態 17 的 256 位元相等。在固定 IV 下，工作狀態相等與 feed-forward 相等互為充要條件。此模型使用單區塊壓縮，無 padding。 [FIPS 180-4 §6.2.2](https://doi.org/10.6028/NIST.FIPS.180-4) · [C 參考介面](../../include/sha256.h)
 
-編碼以雙向布林關係描述 gates，位元重排以 literal 別名表示，32-bit 模加使用串接的二輸入 ripple-carry，捨棄最高位 carry-out。排程由 `W0..W15` 計算 `W16/W17`。每一步 `T1` 先計算 `h[t-1] + Sigma1(e[t-1])` 的模加，再依序加上 Ch、`K[t]`、`W[t]`，第 8 步的第一個部分和也直接供 C 組引用。 [壓縮電路](../encoder/compression.py)
+編碼以雙向布林關係描述 gates，位元重排以 literal 別名表示，32-bit 模加使用串接的二輸入 ripple-carry，捨棄最高位 carry-out。排程由 `W0..W15` 計算 `W16/W17`。每一步 `T1` 先計算 `h[t-1] + Sigma1(e[t-1])` 的模加，再依序加上 Ch、`K[t]`、`W[t]`，第 8 步的第一個部分和也直接供 C 組引用。 [壓縮電路](../../encoder/compression.py)
 
 | 區段 | 條件 | 子句數 |
 |---|---|---:|
@@ -25,11 +25,11 @@ make test-cnf-kissat KISSAT=/path/to/kissat
 | B | Table 1 所有步的步後 `Δa`、`Δe`。其餘暫存器的差分由移位關係推出 | 2,304 |
 | C | 下列 32 條原文位元條件各施加於 M1 與 M2，含每份 7 條 unit、25 條二元關係 | 114 |
 
-檔名三位元由左至右對應 A、B、C，`1` 表示附加。所有檔案皆有 **23,033 個變數**，clauses 依基礎、A、B、C 的順序寫入，保留相同的基礎前綴與原始編號。固定 XOR 差分以兩條二元 clauses 表示，C 的等式與不等式同樣使用二元 clauses，固定位元用 unit clause。保留完整 A/B 條件，包括可由其他條件推出的限制。 [Table 1](references/2008-142.pdf#page=6) · [約束實作](../encoder/collision.py)
+檔名三位元由左至右對應 A、B、C，`1` 表示附加。所有檔案皆有 **23,033 個變數**，clauses 依基礎、A、B、C 的順序寫入，保留相同的基礎前綴與原始編號。固定 XOR 差分以兩條二元 clauses 表示，C 的等式與不等式同樣使用二元 clauses，固定位元用 unit clause。保留完整 A/B 條件，包括可由其他條件推出的限制。 [Table 1](../references/2008-142.pdf#page=6) · [約束實作](../../encoder/collision.py)
 
 ### C 組來源
 
-每列為原文 Table 2 所列歸屬。等式中的暫存器下標使用步後值。每個多位元條件依索引展開，對兩份訊息各套用一次。 [原文 Table 2](references/2008-142.pdf#page=7) · [逐位元查核與排除依據](validation/table2_auxiliary_conditions.md)
+每列為原文 Table 2 所列歸屬。等式中的暫存器下標使用步後值。每個多位元條件依索引展開，對兩份訊息各套用一次。 [原文 Table 2](../references/2008-142.pdf#page=7) · [逐位元查核與排除依據](../validation/table2_auxiliary_conditions.md)
 
 | Table 2 Step | 位元條件 |
 |---|---|
@@ -64,4 +64,4 @@ make test-cnf-kissat KISSAT=/path/to/kissat
 2. 分別遍歷 M1、M2 的 `W[0..15]`，由 literal 的絕對值查賦值，再套用正負極性。每個 word 以 `sum(bit[j] * 2^j)` 還原，每字輸出 4 bytes big-endian，得到兩個 64-byte blocks。缺少必要賦值、同一變數有衝突賦值或 mapping 不符時，回報輸入或 witness 錯誤。
 3. 將兩份區塊交給 C 的 `sha256_compress`，以 `{18, NULL}` 選擇標準 IV 和 18 steps。驗證區塊確實不同，八字 working state 與八字 feed-forward 輸出均相等，再以 trace 核對啟用的約束。
 
-`make test` 包含 C 參考測試、基本閘真值表、模加、DIMACS/mapping 一致性、A/B/C 每條子句與來源的比對，以及兩組文獻向量的完整 witness 檢查。`make test-cnf-kissat` 加跑兩個已知碰撞對 × 八種配置（預期 16 次 SAT）、相同區塊與已知末態不同區塊（預期 UNSAT），以及獨立電路的 trace 比對和反例查詢。這些都是固定輸入的正確性測試。 [Kissat 4.0.4](https://github.com/arminbiere/kissat/releases/tag/rel-4.0.4) · [測試程式](../tests/test_cnf.py)
+`make test` 包含 C 參考測試、基本閘真值表、模加、DIMACS/mapping 一致性、A/B/C 每條子句與來源的比對，以及兩組文獻向量的完整 witness 檢查。`make test-cnf-kissat` 加跑兩個已知碰撞對 × 八種配置（預期 16 次 SAT）、相同區塊與已知末態不同區塊（預期 UNSAT），以及獨立電路的 trace 比對和反例查詢。這些都是固定輸入的正確性測試。 [Kissat 4.0.4](https://github.com/arminbiere/kissat/releases/tag/rel-4.0.4) · [測試程式](../../tests/test_cnf.py)

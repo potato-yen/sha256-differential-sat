@@ -1,6 +1,6 @@
 # 專項計畫 P3：Level-0 傳播檢查與傳播捷徑假說驗證
 
-> **隸屬總計畫**：[`docs/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約與驗證紀律見總計畫 §3，本文件僅記載 P3 專屬設計與實作細節）。
+> **隸屬總計畫**：[`docs/followups/round2/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約與驗證紀律見總計畫 §3，本文件僅記載 P3 專屬設計與實作細節）。
 > **狀態**：已定案（已完成兩輪獨立審查修訂並獲使用者確認，準備進入實作階段）。
 
 ---

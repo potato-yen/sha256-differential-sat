@@ -1,6 +1,6 @@
 # 專項計畫 P1：CaDiCaL 跨求解器完整實驗（900 runs + Kissat Bridge 200 runs）
 
-> **隸屬總計畫**：[`docs/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約、驗證紀律、統計方法假設、統一決策規則與 S0 `scripts/stats_v2.py` API 契約見總計畫 §3，模組所有權見 §4.1，本文件僅記載 P1 專屬設計與實作細節）。
+> **隸屬總計畫**：[`docs/followups/round2/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約、驗證紀律、統計方法假設、統一決策規則與 S0 `scripts/stats_v2.py` API 契約見總計畫 §3，模組所有權見 §4.1，本文件僅記載 P1 專屬設計與實作細節）。
 > **狀態**：已定案（已完成兩輪獨立審查修訂並獲使用者確認，準備進入實作階段）。
 
 ---
@@ -45,7 +45,7 @@
 
 - **CaDiCaL 版本鎖定（D1）**：於 Step 1 先以 `git ls-remote --tags https://github.com/arminbiere/cadical.git` 確認穩定版 `rel-2.2.1`（或最新穩定 2.x release），**鎖定其完整 commit SHA**，建置於 `build/cadical-<version>/`。`manifest.json` 記錄 `solver_name="cadical"`、`solver_version`（`cadical --version` 實測值）、`solver_commit`、`solver_compiler`、`solver_build_flags`、`solver_sha256`、`rss_source="cadical_stdout_mb"`、`python_version` 與 `solver_options`。
 - **CaDiCaL Formal（D2）**：採 **`101–200`**（100 個共用 seeds），區塊內以 `schedule_seed=0` 對 9 組配置亂序排程（900 jobs），每次 **300 秒** solver wall-clock、**12 workers**，與正式 Kissat 批次相同主機（AMD Ryzen 5 3600），支援 `--shard-seeds` 多機分片。
-- **Kissat Bridge 批次（`kissat-bridge-101-200`，定案 D2 納入必執行範圍）**：由 P2 在 `scripts/followup.py` 的 `V2_PLANS` 註冊專屬 `"kissat-bridge"` plan（`variants=("B", "B+Cs9+Cs10")`、`default_seeds=range(101, 201)`、`disjoint_from=()`、`source="docs/FOLLOWUP_P1_CADICAL.md"`）。本專項直接執行 `python3 -m scripts.run_followup docs/experiments/followups-v2/kissat-bridge-101-200 --plan kissat-bridge`（200 runs，鎖定 Kissat 4.0.4，12 workers 約 1 分鐘），確保 manifest 語意正確且不與 `disjoint_from` 衝突，使 M5 與 M6 的 `Solver × (B→B+Cs9+Cs10)` 比較免於混用 Round 1 數據。
+- **Kissat Bridge 批次（`kissat-bridge-101-200`，定案 D2 納入必執行範圍）**：由 P2 在 `scripts/followup.py` 的 `V2_PLANS` 註冊專屬 `"kissat-bridge"` plan（`variants=("B", "B+Cs9+Cs10")`、`default_seeds=range(101, 201)`、`disjoint_from=()`、`source="docs/followups/round2/FOLLOWUP_P1_CADICAL.md"`）。本專項直接執行 `python3 -m scripts.run_followup docs/experiments/followups-v2/kissat-bridge-101-200 --plan kissat-bridge`（200 runs，鎖定 Kissat 4.0.4，12 workers 約 1 分鐘），確保 manifest 語意正確且不與 `disjoint_from` 衝突，使 M5 與 M6 的 `Solver × (B→B+Cs9+Cs10)` 比較免於混用 Round 1 數據。
 
 ### 2.3 固定輸入驗收與 Pilot 實驗（隨機性規範依定案 D5）
 

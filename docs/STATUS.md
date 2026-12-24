@@ -6,9 +6,9 @@ Last updated: 2026-12-17
 
 Pilot and formal experiments (Phase 5).
 
-The [CNF encoding specification](cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification and unfixed-input Kissat 4.0.4 pipeline integration are complete. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands.
+The [CNF encoding specification](encoding/cnf_encoding_spec.md) defines the implemented direct DIMACS encoder and shared mapping. Fixed-input correctness verification and unfixed-input Kissat 4.0.4 pipeline integration are complete. See the [README](../README.md#kissat-setup-on-ubuntu) for the pinned build commands.
 
-The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Both the fixed-input check tool and the unfixed-input experiment runner support parallel runs, reproducible per-seed scheduling, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, paired factorial effects (or reduced 4-configuration sequential contrasts), Table 1 and Group C conformity rates, and solver statistics summaries. Both measurement batches are complete. The [pilot](experiments/pilot/collisions.jsonl) and [formal](experiments/formal/collisions.jsonl) archives contain 29 and 692 independently reverified on-time collisions, respectively.
+The [experiment design](design/EXPERIMENT_DESIGN.md) specifies validation gates, paired-seed runs, and the results to record for the eight configurations. Both the fixed-input check tool and the unfixed-input experiment runner support parallel runs, reproducible per-seed scheduling, independent C verification, per-run logs, and resume. The offline report computes success rates, PAR2, paired factorial effects (or reduced 4-configuration sequential contrasts), Table 1 and Group C conformity rates, and solver statistics summaries. Both measurement batches are complete. The [pilot](experiments/pilot/collisions.jsonl) and [formal](experiments/formal/collisions.jsonl) archives contain 29 and 692 independently reverified on-time collisions, respectively.
 
 ## Progress
 
@@ -60,10 +60,10 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 - [x] Add the GitHub Pages build and deployment workflow. Live publication remains unverified.
 - [x] Add the bilingual Follow-up Trials dashboard for all four exploratory batches. Regenerated the archive reports exactly and locally verified the static build, deep links, paired views and scoped exports in Chrome.
 - [ ] Collect and analyze experimental results
-- [x] Implement the exploratory follow-up tooling motivated by the formal results ([follow-up design](FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
+- [x] Implement the exploratory follow-up tooling motivated by the formal results ([follow-up design](followups/round1/FOLLOWUP_DESIGN.md)): constraint-subset variants on the shared base CNF and mapping, per-atom C verification, the frozen W5 eight-index rule, and the `w5-holdout`, `b-decomposition` and `c-context` plans
 - [x] Analyze the step-4 carries of all 400 formal collisions with Group A ([step-4 carry analysis](experiments/formal/step4_carry.md))
 - [x] Add matched random controls for Group C and the `c-random` plan: same form and words as each C condition, another bit index where all four known messages agree, five reproducible sets
-- [x] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results ([observation report](FOLLOWUP_OBSERVATION_REPORT.md); archives in [experiments/followups](experiments/followups/))
+- [x] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results ([observation report](followups/round1/FOLLOWUP_OBSERVATION_REPORT.md); archives in [experiments/followups](experiments/followups/))
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 
@@ -81,7 +81,7 @@ The [experiment design](EXPERIMENT_DESIGN.md) specifies validation gates, paired
 ## Open Decisions
 
 - The [formal manifest](experiments/formal/manifest.json) records the finalized host, resource limits, timeout and seeds.
-- The follow-up experiments in [FOLLOWUP_DESIGN.md](FOLLOWUP_DESIGN.md) are optional exploratory work. The final report is based on the eight formal configurations; follow-up results, if available in time, go to an appendix or a further-work section and do not block the report.
+- The follow-up experiments in [FOLLOWUP_DESIGN.md](followups/round1/FOLLOWUP_DESIGN.md) are optional exploratory work. The final report is based on the eight formal configurations; follow-up results, if available in time, go to an appendix or a further-work section and do not block the report.
 
 ## Blockers
 

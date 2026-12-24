@@ -1,6 +1,6 @@
 """Exploratory follow-up variants of the A/B/C constraints and their independent checks.
 
-The follow-up experiments of docs/FOLLOWUP_DESIGN.md
+The follow-up experiments of docs/followups/round1/FOLLOWUP_DESIGN.md
 select *subsets* of the formal A, B and C clauses. Every variant therefore keeps the
 formal base CNF, the formal ``mapping.json`` and the clause order of the formal
 groups; only the appended constraint clauses differ. Results are exploratory and
@@ -263,7 +263,7 @@ def message_values(driver, block):
 
     W and the post-step registers come from the C reference. Sigma0/Sigma1 of step t
     (of the pre-step a and e) and the step-8 partial sum are evaluated here from
-    those C values, matching the observation points of docs/cnf_encoding_spec.md.
+    those C values, matching the observation points of docs/encoding/cnf_encoding_spec.md.
     """
     lines = subprocess.check_output([driver], input=block, timeout=10).decode().splitlines()
     schedule = [int(x, 16) for x in lines[0].split()]

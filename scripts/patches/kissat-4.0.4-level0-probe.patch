@@ -1,0 +1,263 @@
+diff --git a/src/flags.c b/src/flags.c
+index b718935..146ee7c 100644
+--- a/src/flags.c
++++ b/src/flags.c
+@@ -1,4 +1,5 @@
+ #include "inline.h"
++#include "l0probe.h"
+ #include "inlineheap.h"
+ #include "inlinequeue.h"
+ 
+@@ -72,6 +73,7 @@ void kissat_mark_fixed_literal (kissat *solver, unsigned lit) {
+   assert (elit);
+   PUSH_STACK (solver->units, elit);
+   LOG ("pushed external unit literal %d (internal %u)", elit, lit);
++  kissat_level0_fixed (solver, elit);
+ }
+ 
+ void kissat_mark_eliminated_variable (kissat *solver, unsigned idx) {
+diff --git a/src/internal.c b/src/internal.c
+index 1c00020..2e56c67 100644
+--- a/src/internal.c
++++ b/src/internal.c
+@@ -3,6 +3,7 @@
+ #include "error.h"
+ #include "import.h"
+ #include "inline.h"
++#include "l0probe.h"
+ #include "inlineframes.h"
+ #include "print.h"
+ #include "propsearch.h"
+@@ -477,7 +478,9 @@ int kissat_solve (kissat *solver) {
+   kissat_require (EMPTY_STACK (solver->clause),
+                   "incomplete clause (terminating zero not added)");
+   kissat_require (!GET (searches), "incremental solving not supported");
+-  return kissat_search (solver);
++  const int res = kissat_search (solver);
++  kissat_level0_snapshot (solver, res);
++  return res;
+ }
+ 
+ void kissat_terminate (kissat *solver) {
+diff --git a/src/l0probe.c b/src/l0probe.c
+new file mode 100644
+index 0000000..9e7e693
+--- /dev/null
++++ b/src/l0probe.c
+@@ -0,0 +1,174 @@
++/* Read-only level-0 observation points (see l0probe.h).
++
++   KISSAT_LEVEL0_LOG=<path>   write one JSON object per line to <path>:
++     {"event":"fixed", ...}        every literal fixed at decision level 0,
++                                   from kissat_mark_fixed_literal, with the
++                                   phase and the search counters at that time;
++     {"event":"substituted", ...}  every equivalence substitution, recorded
++                                   as eliminated external literal -> signed
++                                   external representative;
++     {"event":"snapshot", ...}     after kissat_solve, the state of every
++                                   external literal in KISSAT_LEVEL0_LITS.
++   KISSAT_LEVEL0_LITS="l1 l2 ..."  external literals for the final snapshot.
++
++   Snapshot states: fixed_true, fixed_false, unfixed, unimported,
++   eliminated_via_repr (substituted, with the representative resolved
++   through the recorded chain) and eliminated_bve (eliminated without a
++   recorded representative, i.e. by bounded variable elimination; its
++   level-0 value cannot be read and is not guessed).
++
++   Memory is taken from libc, not the Kissat allocator, so that memory
++   statistics and limits are unchanged. */
++
++#include "l0probe.h"
++#include "inline.h"
++
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static bool initialized;
++static FILE *output;
++static int *representative; /* external index -> signed external repr */
++static size_t representatives;
++
++static FILE *level0_output (void) {
++  if (!initialized) {
++    initialized = true;
++    const char *path = getenv ("KISSAT_LEVEL0_LOG");
++    if (path && *path) {
++      output = fopen (path, "w");
++      if (!output) {
++        perror ("kissat level0 probe: can not open KISSAT_LEVEL0_LOG");
++        exit (1);
++      }
++      /* Line buffered: a run killed at the timeout never reaches the final
++         flush, so a whole stdio block of events would be lost or cut in half
++         and the JSONL log would no longer parse. */
++      setvbuf (output, NULL, _IOLBF, 0);
++    }
++  }
++  return output;
++}
++
++static const char *phase (kissat *solver) {
++  if (solver->preprocessing)
++    return "preprocessing";
++  if (solver->probing)
++    return "probing";
++  return solver->stable ? "stable" : "focused";
++}
++
++static void counters (FILE *file, kissat *solver) {
++  const statistics *s = &solver->statistics;
++  fprintf (file,
++           "\"phase\":\"%s\",\"conflicts\":%" PRIu64 ",\"decisions\":%" PRIu64
++           ",\"propagations\":%" PRIu64,
++           phase (solver), s->conflicts, s->decisions, s->propagations);
++}
++
++void kissat_level0_fixed (kissat *solver, int elit) {
++  FILE *file = level0_output ();
++  if (!file)
++    return;
++  fprintf (file, "{\"event\":\"fixed\",\"elit\":%d,", elit);
++  counters (file, solver);
++  fputs ("}\n", file);
++}
++
++void kissat_level0_substituted (kissat *solver, int elit, int repr) {
++  FILE *file = level0_output ();
++  if (!file || !elit || !repr)
++    return;
++  const size_t eidx = (size_t) abs (elit);
++  if (eidx >= representatives) {
++    size_t size = representatives ? 2 * representatives : 1024;
++    while (size <= eidx)
++      size *= 2;
++    int *grown = realloc (representative, size * sizeof *grown);
++    if (!grown) {
++      perror ("kissat level0 probe: out of memory");
++      exit (1);
++    }
++    for (size_t i = representatives; i < size; i++)
++      grown[i] = 0;
++    representative = grown;
++    representatives = size;
++  }
++  representative[eidx] = elit < 0 ? -repr : repr;
++  fprintf (file, "{\"event\":\"substituted\",\"elit\":%d,\"repr\":%d,", elit,
++           repr);
++  counters (file, solver);
++  fputs ("}\n", file);
++}
++
++static const import *external (kissat *solver, int elit) {
++  const unsigned eidx = (unsigned) abs (elit);
++  if (eidx >= SIZE_STACK (solver->import))
++    return 0;
++  const import *import = &PEEK_STACK (solver->import, eidx);
++  return import->imported ? import : 0;
++}
++
++static int recorded (int elit) {
++  const size_t eidx = (size_t) abs (elit);
++  if (eidx >= representatives || !representative[eidx])
++    return 0;
++  return elit < 0 ? -representative[eidx] : representative[eidx];
++}
++
++static const char *plain (kissat *solver, int elit) {
++  const import *import = external (solver, elit);
++  if (!import)
++    return "unimported";
++  if (import->eliminated)
++    return recorded (elit) ? "eliminated_via_repr" : "eliminated_bve";
++  unsigned ilit = import->lit;
++  if (elit < 0)
++    ilit = NOT (ilit);
++  if (!FLAGS (IDX (ilit))->fixed)
++    return "unfixed";
++  return solver->values[ilit] > 0 ? "fixed_true" : "fixed_false";
++}
++
++void kissat_level0_snapshot (kissat *solver, int res) {
++  FILE *file = level0_output ();
++  if (!file)
++    return;
++  fprintf (file, "{\"event\":\"snapshot\",\"result\":%d,", res);
++  counters (file, solver);
++  fputs (",\"lits\":[", file);
++  const char *list = getenv ("KISSAT_LEVEL0_LITS");
++  bool first = true;
++  while (list && *list) {
++    char *end;
++    long value = strtol (list, &end, 10);
++    if (end == list) {
++      list++;
++      continue;
++    }
++    list = end;
++    const int elit = (int) value;
++    if (!elit)
++      continue;
++    const char *direct = plain (solver, elit);
++    int repr = recorded (elit), resolved_lit = elit;
++    const char *resolved = direct;
++    /* Follow the substitution chain; every step is to a smaller internal
++       literal, so it terminates; the bound guards against misuse. */
++    for (unsigned steps = 0; repr && steps < 1u << 20; steps++) {
++      resolved_lit = repr;
++      resolved = plain (solver, repr);
++      if (!external (solver, repr) || !external (solver, repr)->eliminated)
++        break;
++      repr = recorded (repr);
++    }
++    fprintf (file,
++             "%s{\"elit\":%d,\"direct\":\"%s\",\"repr\":%d,\"resolved\":\"%s\"}",
++             first ? "" : ",", elit, direct,
++             resolved_lit == elit ? 0 : resolved_lit, resolved);
++    first = false;
++  }
++  fputs ("]}\n", file);
++  fflush (file);
++}
+diff --git a/src/l0probe.h b/src/l0probe.h
+new file mode 100644
+index 0000000..6c214a9
+--- /dev/null
++++ b/src/l0probe.h
+@@ -0,0 +1,15 @@
++#ifndef _l0probe_h_INCLUDED
++#define _l0probe_h_INCLUDED
++
++/* Read-only level-0 observation points for the sha256-differential-sat P3
++   study (docs/followups/round2/FOLLOWUP_P3_LEVEL0_PROPAGATION.md).  Not part
++   of upstream Kissat.  Inactive unless KISSAT_LEVEL0_LOG names an output
++   file; the hooks only read solver state and never change it. */
++
++struct kissat;
++
++void kissat_level0_fixed (struct kissat *, int elit);
++void kissat_level0_substituted (struct kissat *, int elit, int repr);
++void kissat_level0_snapshot (struct kissat *, int res);
++
++#endif
+diff --git a/src/substitute.c b/src/substitute.c
+index f95efe7..af48786 100644
+--- a/src/substitute.c
++++ b/src/substitute.c
+@@ -2,6 +2,7 @@
+ #include "allocate.h"
+ #include "backtrack.h"
+ #include "inline.h"
++#include "l0probe.h"
+ #include "print.h"
+ #include "proprobe.h"
+ #include "report.h"
+@@ -256,6 +257,8 @@ static void remove_representative_equivalences (kissat *solver,
+       DELETE_BINARY_FROM_PROOF (lit, not_other);
+ 
+       INC (substituted);
++      kissat_level0_substituted (solver, kissat_export_literal (solver, lit),
++                                 kissat_export_literal (solver, other));
+       kissat_mark_eliminated_variable (solver, idx);
+       const value other_value = values[other];
+       if (incremental || other_value) {

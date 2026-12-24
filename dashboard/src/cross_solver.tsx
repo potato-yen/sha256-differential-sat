@@ -332,7 +332,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           option={{
             grid: { top: 44, bottom: 56, left: 64, right: 20 },
             xAxis: cat(order8.map((k) => `${k}\n(${formal.kissat[k].mask})`)),
-            yAxis: axis("s", perfLog),
+            yAxis: { ...axis("s", perfLog), min: perfLog ? 0.1 : 0 },
             tooltip: {
               trigger: "axis",
               formatter: (items: { seriesName: string; value: number; dataIndex: number }[]) => {
@@ -869,7 +869,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   show: true,
                   position: "top",
                   color: css("text"),
-                  formatter: (p: { value: number }) => fmt(p.value, 3) + " s",
+                  formatter: (p: { value: number }) => fmt(p.value, 2),
                 },
                 data: [
                   formal.kissat_bridge["B"].par2_seconds,
@@ -894,7 +894,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   show: true,
                   position: "top",
                   color: css("text"),
-                  formatter: (p: { value: number }) => fmt(p.value, 3) + " s",
+                  formatter: (p: { value: number }) => fmt(p.value, 2),
                 },
                 data: [
                   formal.cadical["B"].par2_seconds,

@@ -116,11 +116,14 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
     })),
     ...(scale === "par2"
       ? secItems.map((x) => ({
-          label: `[${t("Sub", "次要")}] ${x.id}: ${x.change}`,
+          label:
+            x.id === "c2−r2"
+              ? `[${t("Sub", "次要")}] c2−r2: ${t("interaction", "背景交互")}`
+              : `[${t("Sub", "次要")}] ${x.id}: ${x.change}`,
           mean: x.mean,
           ci95: x.ci95,
           tone: (x.p_adj_primary < 0.05 ? "ok" : "muted") as "ok" | "muted",
-          detail: `${signed(x.mean)} s [${signed(x.ci95[0])}, ${signed(x.ci95[1])}]${x.rel_delta != null ? ` · ${signedPct(x.rel_delta)}` : ""}<br>Holm p = ${fmtP(x.p_adj_primary)} · ${x.label} (${x.robustness})`,
+          detail: `${x.change}<br>${signed(x.mean)} s [${signed(x.ci95[0])}, ${signed(x.ci95[1])}]${x.rel_delta != null ? ` · ${signedPct(x.rel_delta)}` : ""}<br>Holm p = ${fmtP(x.p_adj_primary)} · ${x.label} (${x.robustness})`,
         }))
       : []),
   ];
@@ -322,7 +325,7 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
             unit="Δ (s)"
             rows={forestRows}
             exportMeta={exportMeta("bc", `forest-${scale}`)}
-            left={220}
+            left={205}
           />
         </div>
       </div>
@@ -579,108 +582,106 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
       </div>
 
       {/* Deviation matrix + Frozen W5 rule */}
-      <div className="grid">
-        <Panel
-          title={t("Constraint composition & Δe4 diagonal matrix", "約束組成與 Δe4 斜線偏離矩陣")}
-          note={t(
-            "Cs5 contains 14 conditions per message (54 clauses). Full variant names are preserved beneath short names.",
-            "Cs5 含單訊息 14 項條件（54 條子句）。簡稱下方保留完整變體名稱。",
-          )}
+      <Panel
+        title={t("Constraint composition & Δe4 diagonal matrix", "約束組成與 Δe4 斜線偏離矩陣")}
+        note={t(
+          "Cs5 contains 14 conditions per message (54 clauses). Full variant names are preserved beneath short names.",
+          "Cs5 含單訊息 14 項條件（54 條子句）。簡稱下方保留完整變體名稱。",
+        )}
+      >
+        <Table
+          head={[
+            t("Variant", "變體"),
+            "Cs5 (14)",
+            "C\\Cs5 (18)",
+            t("Full T1", "完整表 1"),
+            "Δe4 / f5 / g6 / h7",
+            "PAR2 (s)",
+            t("Med. conflicts", "衝突中位"),
+          ]}
         >
-          <Table
-            head={[
-              t("Variant", "變體"),
-              "Cs5 (14)",
-              "C\\Cs5 (18)",
-              t("Full T1", "完整表 1"),
-              "Δe4 / f5 / g6 / h7",
-              "PAR2 (s)",
-              t("Med. conflicts", "衝突中位"),
-            ]}
-          >
-            {variants.map((v) => {
-              const hasOther = ["Cs4", "Cs6", "Cs7", "Cs8", "Cs9", "Cs10"].every(
-                (s) => v.steps_present[s],
-              );
-              return (
-                <tr key={v.full_name}>
-                  <th scope="row">
-                    <strong>{v.short_name}</strong>
-                    {v.short_name !== v.full_name && (
-                      <small className="sub-mono">{v.full_name}</small>
-                    )}
-                  </th>
-                  <td>
-                    <span
-                      className={`badge ${v.steps_present.Cs5 ? "badge-ok" : "badge-muted"}`}
-                    >
-                      {v.steps_present.Cs5 ? "✓" : "—"}
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${hasOther ? "badge-accent" : "badge-muted"}`}
-                    >
-                      {hasOther ? "✓" : "—"}
-                    </span>
-                  </td>
-                  <td>{v.full_table1}/100</td>
-                  <td>
-                    {v.deviations.e4 ?? 0} / {v.deviations.f5 ?? 0} /{" "}
-                    {v.deviations.g6 ?? 0} / {v.deviations.h7 ?? 0}
-                  </td>
-                  <td>{fmt(v.par2_seconds)}</td>
-                  <td>{compactNum(v.median_conflicts)}</td>
-                </tr>
-              );
-            })}
-          </Table>
-        </Panel>
+          {variants.map((v) => {
+            const hasOther = ["Cs4", "Cs6", "Cs7", "Cs8", "Cs9", "Cs10"].every(
+              (s) => v.steps_present[s],
+            );
+            return (
+              <tr key={v.full_name}>
+                <th scope="row">
+                  <strong>{v.short_name}</strong>
+                  {v.short_name !== v.full_name && (
+                    <small className="sub-mono">{v.full_name}</small>
+                  )}
+                </th>
+                <td>
+                  <span
+                    className={`badge ${v.steps_present.Cs5 ? "badge-ok" : "badge-muted"}`}
+                  >
+                    {v.steps_present.Cs5 ? "✓" : "—"}
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`badge ${hasOther ? "badge-accent" : "badge-muted"}`}
+                  >
+                    {hasOther ? "✓" : "—"}
+                  </span>
+                </td>
+                <td>{v.full_table1}/100</td>
+                <td>
+                  {v.deviations.e4 ?? 0} / {v.deviations.f5 ?? 0} /{" "}
+                  {v.deviations.g6 ?? 0} / {v.deviations.h7 ?? 0}
+                </td>
+                <td>{fmt(v.par2_seconds)}</td>
+                <td>{compactNum(v.median_conflicts)}</td>
+              </tr>
+            );
+          })}
+        </Table>
+      </Panel>
 
-        <Panel
-          title={t("Frozen W5 8-index rule replication (descriptive)", "凍結 W5 八位元規則重現（描述性）")}
-          note={t(
-            "Rule: ~W5[i] = Σ1(e4)[i] for i ∈ {3, 4, 7, 12, 16, 18, 23, 25} on both messages. Zero counterexamples on both A and A+C\\Cs5 (zero counterexamples do not establish logical equivalence).",
-            "規則：兩訊息皆滿足 ~W5[i] = Σ1(e4)[i]，i ∈ {3, 4, 7, 12, 16, 18, 23, 25}。在 A 與 A+C\\Cs5 上皆為零反例（零反例不代表邏輯等價）。",
-          )}
+      <Panel
+        title={t("Frozen W5 8-index rule replication (descriptive)", "凍結 W5 八位元規則重現（描述性）")}
+        note={t(
+          "Rule: ~W5[i] = Σ1(e4)[i] for i ∈ {3, 4, 7, 12, 16, 18, 23, 25} on both messages. Zero counterexamples on both A and A+C\\Cs5 (zero counterexamples do not establish logical equivalence).",
+          "規則：兩訊息皆滿足 ~W5[i] = Σ1(e4)[i]，i ∈ {3, 4, 7, 12, 16, 18, 23, 25}。在 A 與 A+C\\Cs5 上皆為零反例（零反例不代表邏輯等價）。",
+        )}
+      >
+        <Table
+          head={[
+            t("Variant · Path class", "變體 · 路徑分類"),
+            "n",
+            t("Pass 8 indices", "通過 8 位元"),
+            t("Pass all 9", "通過全 9 位元"),
+            t("Counterexamples", "反例"),
+          ]}
         >
-          <Table
-            head={[
-              t("Variant · Path class", "變體 · 路徑分類"),
-              "n",
-              t("Pass 8 indices", "通過 8 位元"),
-              t("Pass all 9", "通過全 9 位元"),
-              t("Counterexamples", "反例"),
-            ]}
-          >
-            {(
-              [
-                ["A", w5A],
-                ["A+C\\Cs5", w5Rest],
-              ] as const
-            ).flatMap(([label, rule]) =>
-              rule.classes
-                .filter((c) => c.label !== "other" || c.n > 0)
-                .map((c) => (
-                  <tr key={`${label}-${c.label}`}>
-                    <th scope="row">
-                      {label} ·{" "}
-                      {c.label === "full"
-                        ? t("Full Table 1", "完整表 1")
-                        : t("Δe4 diagonal only", "僅 Δe4 斜線")}
-                    </th>
-                    <td>{c.n}</td>
-                    <td>{c.pass8}</td>
-                    <td>{c.pass9}</td>
-                    <td>
-                      {rule.pass_but_deviate + rule.fail_but_conform}
-                    </td>
-                  </tr>
-                )),
-            )}
-          </Table>
-        </Panel>
-      </div>
+          {(
+            [
+              ["A", w5A],
+              ["A+C\\Cs5", w5Rest],
+            ] as const
+          ).flatMap(([label, rule]) =>
+            rule.classes
+              .filter((c) => c.label !== "other" || c.n > 0)
+              .map((c) => (
+                <tr key={`${label}-${c.label}`}>
+                  <th scope="row">
+                    {label} ·{" "}
+                    {c.label === "full"
+                      ? t("Full Table 1", "完整表 1")
+                      : t("Δe4 diagonal only", "僅 Δe4 斜線")}
+                  </th>
+                  <td>{c.n}</td>
+                  <td>{c.pass8}</td>
+                  <td>{c.pass9}</td>
+                  <td>
+                    {rule.pass_but_deviate + rule.fail_but_conform}
+                  </td>
+                </tr>
+              )),
+          )}
+        </Table>
+      </Panel>
 
       {/* Path McNemar + Efficiency Forest & Table */}
       <Panel
@@ -707,48 +708,47 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
         </details>
       </Panel>
 
-      <div className="grid">
-        <ForestPlot
-          title={t(
-            `Efficiency contrasts · ablation-ac-eff (${scale === "par2" ? "PAR2" : "RMST 300 s"})`,
-            `求解效率對比 · ablation-ac-eff（${scale === "par2" ? "PAR2" : "RMST 300 s"}）`,
-          )}
-          note={t(
-            "a1 and a2 are 0c (inconclusive: non-significant with relative CI crossing ±10%). Never interpret non-significance as equivalence or absence of effect.",
-            "a1 與 a2 歸類為 0c（不確定：未達顯著且相對 CI 跨越 ±10%）。嚴禁將未達顯著解讀為無效、等效或不具必要性。",
-          )}
-          unit="Δ (s)"
-          left={180}
-          exportMeta={exportMeta("ac", `eff-forest-${scale}`)}
-          rows={effItems.map((x) => ({
-            label: `${x.id}: ${x.change}`,
-            mean: x.mean,
-            ci95: x.ci95,
-            tone: x.label === "−" ? "ok" : x.label === "+" ? "error" : "muted",
-            detail: `${signed(x.mean)} s [${signed(x.ci95[0])}, ${signed(x.ci95[1])}] · ${signedPct(x.rel_delta)}<br>Holm p = ${fmtP(x.p_adj_primary)} · ${x.label} (${x.robustness})`,
-          }))}
-        />
-        <Panel
-          title={t("Efficiency family details (ablation-ac-eff, m = 3)", "效率家族統計詳表（ablation-ac-eff, m = 3）")}
-          note={effectRuleNote(t)}
-        >
-          <div className="tools" role="group" aria-label={t("Efficiency scale", "效率尺度")}>
-            <button
-              aria-pressed={scale === "par2"}
-              onClick={() => setScale("par2")}
-            >
-              {t("PAR2 (primary)", "PAR2（主尺度）")}
-            </button>
-            <button
-              aria-pressed={scale === "capped"}
-              onClick={() => setScale("capped")}
-            >
-              {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
-            </button>
-          </div>
-          <PairedFamilyTable items={effItems} />
-        </Panel>
-      </div>
+      <ForestPlot
+        title={t(
+          `Efficiency contrasts · ablation-ac-eff (${scale === "par2" ? "PAR2" : "RMST 300 s"})`,
+          `求解效率對比 · ablation-ac-eff（${scale === "par2" ? "PAR2" : "RMST 300 s"}）`,
+        )}
+        note={t(
+          "a1 and a2 are 0c (inconclusive: non-significant with relative CI crossing ±10%). Never interpret non-significance as equivalence or absence of effect.",
+          "a1 與 a2 歸類為 0c（不確定：未達顯著且相對 CI 跨越 ±10%）。嚴禁將未達顯著解讀為無效、等效或不具必要性。",
+        )}
+        unit="Δ (s)"
+        left={180}
+        exportMeta={exportMeta("ac", `eff-forest-${scale}`)}
+        rows={effItems.map((x) => ({
+          label: `${x.id}: ${x.change}`,
+          mean: x.mean,
+          ci95: x.ci95,
+          tone: x.label === "−" ? "ok" : x.label === "+" ? "error" : "muted",
+          detail: `${signed(x.mean)} s [${signed(x.ci95[0])}, ${signed(x.ci95[1])}] · ${signedPct(x.rel_delta)}<br>Holm p = ${fmtP(x.p_adj_primary)} · ${x.label} (${x.robustness})`,
+        }))}
+      />
+
+      <Panel
+        title={t("Efficiency family details (ablation-ac-eff, m = 3)", "效率家族統計詳表（ablation-ac-eff, m = 3）")}
+        note={effectRuleNote(t)}
+      >
+        <div className="tools" role="group" aria-label={t("Efficiency scale", "效率尺度")}>
+          <button
+            aria-pressed={scale === "par2"}
+            onClick={() => setScale("par2")}
+          >
+            {t("PAR2 (primary)", "PAR2（主尺度）")}
+          </button>
+          <button
+            aria-pressed={scale === "capped"}
+            onClick={() => setScale("capped")}
+          >
+            {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
+          </button>
+        </div>
+        <PairedFamilyTable items={effItems} />
+      </Panel>
     </>
   );
 }

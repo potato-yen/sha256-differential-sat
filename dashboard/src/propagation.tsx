@@ -390,8 +390,10 @@ export function Propagation() {
                     orient: "horizontal",
                     bottom: 0,
                     left: "center",
+                    itemGap: 8,
+                    itemWidth: 12,
+                    textStyle: { color: css("text"), fontSize: 10 },
                     dimension: 2,
-                    textStyle: { color: css("text"), fontSize: 11 },
                     pieces: [
                       {
                         value: 0,
@@ -400,17 +402,17 @@ export function Propagation() {
                       },
                       {
                         value: 1,
-                        label: t("Repr → Unfixed", "代表元 → 未固定"),
+                        label: t("Repr→?", "代表元→?"),
                         color: css("c100"),
                       },
                       {
                         value: 2,
-                        label: t("Repr → Fixed true", "代表元 → 固定為 1"),
+                        label: t("Repr→1", "代表元→1"),
                         color: css("accent"),
                       },
                       {
                         value: 3,
-                        label: t("Fixed true", "直接固定為 1"),
+                        label: t("Fixed 1", "固定為 1"),
                         color: css("ok"),
                       },
                     ],
@@ -455,10 +457,10 @@ export function Propagation() {
                 option={{
                   grid: { top: 44, bottom: 56, left: 60, right: 20 },
                   xAxis: cat(
-                    cfgVariants.flatMap((v) => [
-                      `${v}\ndefault`,
-                      `${v}\nsweepcomplete*`,
-                    ]),
+                    cfgVariants.flatMap((v) => {
+                      const shortV = v === "B+W9+W10" ? "B+W9,10" : v;
+                      return [`${shortV}\ndefault`, `${shortV}\nsweep*`];
+                    }),
                   ),
                   yAxis: axis(t("Count", "計數")),
                   tooltip: { trigger: "axis" },

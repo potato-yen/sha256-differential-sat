@@ -358,7 +358,9 @@ def paired_table(items, unit="s"):
         censored = "—"
         if diag["censored_rate_before"] is not None:
             censored = f"{round(diag['censored_rate_before'] * diag['n'])} / {round(diag['censored_rate_after'] * diag['n'])}"
-        skew = "—" if diag["skewness"] is None else f"{diag['skewness']:+.2f}" + (" ⚑" if diag["asymmetry_flag"] else "")
+        # The flag also fires on a censoring-rate gap, which can happen with no skewness to print.
+        skew = ("—" if diag["skewness"] is None else f"{diag['skewness']:+.2f}") \
+            + (" ⚑" if diag["asymmetry_flag"] else "")
         lines.append(
             f"| {item['id']} | {item['change']} | {item['mean']:+.3f} "
             f"| [{item['ci95'][0]:+.3f}, {item['ci95'][1]:+.3f}] | {_pct(rel and rel['rel_delta'])} | {rel_ci} "

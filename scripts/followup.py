@@ -195,9 +195,11 @@ V2_PLANS = {
         source=P2_SOURCE,
     ),
     # P1 (decision D2): the Kissat bridge batch on the CaDiCaL formal seeds 101-200.
+    # Within one solver B -> B+Cs9+Cs10 is M5 (FOLLOWUP_P1_CADICAL.md Family P1-B);
+    # M6 is the cross-solver effect difference, which summarize_cadical.py tests.
     "kissat-bridge": _v2_plan(
         variants=("B", "B+Cs9+Cs10"),
-        primary_contrasts=(("m6", "B", "B+Cs9+Cs10"),),
+        primary_contrasts=(("m5", "B", "B+Cs9+Cs10"),),
         disjoint_from=(),
         default_seeds=BRIDGE_SEEDS,
         source=P1_SOURCE,

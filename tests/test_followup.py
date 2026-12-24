@@ -24,7 +24,9 @@ from scripts.followup import (
 )
 from scripts.run_followup import main as run_followup_main
 from scripts.step4_carry import TABLE1_E4, TABLE1_W5, analyse, runs, sigma1, summary
-from scripts.summarize_followup import control_section, path_event, read_batch, report, report_v2
+from scripts.summarize_followup import (
+    control_section, paired_family, paired_table, path_event, read_batch, report, report_v2,
+)
 from scripts.w5_rule import archive_records
 from test_cnf import pin_block, propagate
 
@@ -339,7 +341,7 @@ class RunnerTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(run_followup_main([str(bridge), "--plan", "kissat-bridge", "--seeds", "101", *common]), 0)
             manifest = json.loads((bridge / "manifest.json").read_text())
-            self.assertEqual(manifest["primary_contrasts"], [["m6", "B", "B+Cs9+Cs10"]])
+            self.assertEqual(manifest["primary_contrasts"], [["m5", "B", "B+Cs9+Cs10"]])
             self.assertEqual(manifest["source"], "docs/followups/round2/FOLLOWUP_P1_CADICAL.md")
 
 
@@ -456,6 +458,21 @@ class RoundTwoReportTests(unittest.TestCase):
         self.assertIn("Replication gate: **not passed**", slow)
         self.assertIn("read this family as descriptive only", slow)
         self.assertIn("degenerate", slow)
+
+    def test_asymmetry_flag_prints_without_a_skewness(self):
+        """A censoring-rate gap flags the row even when the differences have no spread."""
+        seeds = range(101, 111)
+        manifest = fake_manifest("kissat-bridge", seeds)
+        runs = {}
+        for seed in seeds:
+            runs["B", seed] = fake_run(300.0, success=False)
+            runs["B+Cs9+Cs10", seed] = fake_run(1.5)
+        items = paired_family(manifest, runs, 300, "kissat-bridge-primary", "par2",
+                              manifest["primary_contrasts"], resamples=50, permutations=50)
+        self.assertEqual([item["id"] for item in items], ["m5"])  # M5 is the within-solver change
+        self.assertIsNone(items[0]["diag"]["skewness"])
+        self.assertTrue(items[0]["diag"]["asymmetry_flag"])
+        self.assertIn("| — ⚑ | 10 / 0 |", paired_table(items))
 
     def test_requires_round_two_manifest(self):
         with self.assertRaises(ValueError):

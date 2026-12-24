@@ -45,7 +45,7 @@ OBJS         = $(LIB_OBJS) $(PROGRAMS:=.o)
 vpath %.c src tests examples
 
 .DELETE_ON_ERROR:
-.PHONY: all example test test-c $(RUN_C_TESTS) test-hashlib test-cnf test-cnf-kissat test-experiment-analysis clean help
+.PHONY: all example test test-c $(RUN_C_TESTS) test-hashlib test-cnf test-cnf-kissat test-cnf-cadical test-experiment-analysis clean help
 
 # ---------------------------------------------------------------------------
 # User-facing targets
@@ -73,6 +73,11 @@ test-cnf-kissat: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_KISSAT="$(KISSAT)" $(PYTHON) -m unittest discover -s tests -p test_cnf.py
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_KISSAT="$(KISSAT)" $(PYTHON) -m unittest discover -s tests -p test_run_experiment.py
 
+CADICAL = build/cadical-2.2.1/build/cadical
+
+test-cnf-cadical: $(CNF_TRACE_DRIVER)
+	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" CNF_TEST_CADICAL="$(CADICAL)" $(PYTHON) -m unittest discover -s tests -p test_cnf_cadical.py
+
 test-experiment-analysis: $(CNF_TRACE_DRIVER)
 	$(PYTHON) -m unittest discover -s tests -p test_dashboard_data.py
 	$(PYTHON) -m unittest discover -s tests -p test_experiment_analysis.py
@@ -80,6 +85,7 @@ test-experiment-analysis: $(CNF_TRACE_DRIVER)
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_run_experiment.py
 	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_followup.py
 	$(PYTHON) -m unittest discover -s tests -p test_stats_v2.py
+	CNF_TRACE_DRIVER="$(CNF_TRACE_DRIVER)" $(PYTHON) -m unittest discover -s tests -p test_cadical_experiment.py
 
 clean:
 	rm -rf $(BUILD_DIR)
@@ -93,6 +99,7 @@ help:
 	@echo "  test-hashlib  Cross-check against Python hashlib"
 	@echo "  test-cnf      Verify CNF generation, published CNF hashes and known witnesses without a solver"
 	@echo "  test-cnf-kissat  Verify fixed-input CNFs with Kissat (set KISSAT as needed)"
+	@echo "  test-cnf-cadical  Verify fixed-input CNFs of the P1 variants with CaDiCaL (set CADICAL as needed)"
 	@echo "  test-experiment-analysis  Verify fixed-input checks and experiment summaries"
 	@echo "  clean         Remove $(BUILD_DIR)/"
 

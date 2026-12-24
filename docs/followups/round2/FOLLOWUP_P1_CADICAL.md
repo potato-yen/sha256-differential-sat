@@ -2,6 +2,7 @@
 
 > **隸屬總計畫**：[`docs/followups/round2/FOLLOWUP_V2_PLAN.md`](FOLLOWUP_V2_PLAN.md)（共同模型、CNF 契約、驗證紀律、統計方法假設、統一決策規則與 S0 `scripts/stats_v2.py` API 契約見總計畫 §3，模組所有權見 §4.1，本文件僅記載 P1 專屬設計與實作細節）。
 > **狀態**：已定案（已完成兩輪獨立審查修訂並獲使用者確認，準備進入實作階段）。
+> **決議 D5 執行紀錄**：Pilot 與 `--seed` 隨機行為診斷已完成，配置鎖定為 CaDiCaL 預設（`solver_options = []`），據以載入報表的方法論限制見 [`FOLLOWUP_P1_SEED_DIAGNOSTIC.md`](FOLLOWUP_P1_SEED_DIAGNOSTIC.md)。該文件同時更正本文件 §2.3 與 Step 1 所載之 `--conflicts=5000`（實際旗標為 `-c`）。
 
 ---
 

@@ -47,14 +47,14 @@ try {
     .waitFor();
   await followOverview
     .getByRole("heading", {
-      name: "Exploratory measurements · All 4 batches",
+      name: "Follow-up measurements",
       level: 2,
       exact: true,
     })
     .waitFor();
   await followOverview
     .getByRole("heading", {
-      name: "Exploratory batches",
+      name: "Follow-up studies",
       level: 2,
       exact: true,
     })
@@ -93,47 +93,58 @@ try {
     .locator("article.followups section")
     .filter({
       has: followOverview.getByRole("heading", {
-        name: "Exploratory measurements · All 4 batches",
+        name: "Follow-up measurements",
         level: 2,
         exact: true,
       }),
     });
   assert.deepEqual(
-    await overviewPanel.locator(".stats strong").allTextContents(),
+    await overviewPanel.locator(".stats").first().locator("strong").allTextContents(),
     ["7,100", "6,038", "1,062", "64"],
   );
-  assert.equal(await followOverview.locator(".round2-cards .followup-card").count(), 3);
+  assert.deepEqual(
+    await overviewPanel.locator(".stats").nth(1).locator("strong").allTextContents(),
+    ["1,200", "1,200", "4 / 4", "80"],
+  );
   const expectedBatches = [
     {
-      plan: "w5-holdout",
       title: "W5 Holdout",
-      variants: "1 variant",
+      variants: "1 variant · R1",
       stats: ["100", "100", "0", "0"],
       href: "#followups?plan=w5-holdout",
     },
     {
-      plan: "b-decomposition",
       title: "B Decomposition",
-      variants: "10 variants",
+      variants: "10 variants · R1",
       stats: ["1,000", "995", "5", "12"],
       href: "#followups?plan=b-decomposition",
     },
     {
-      plan: "c-context",
       title: "C Context",
-      variants: "32 variants",
+      variants: "32 variants · R1",
       stats: ["3,200", "2,749", "451", "28"],
       href: "#followups?plan=c-context&bg=none",
     },
     {
-      plan: "c-random",
       title: "C Random",
-      variants: "28 variants",
+      variants: "28 variants · R1",
       stats: ["2,800", "2,194", "606", "24"],
       href: "#followups?plan=c-random&bg=none",
     },
+    {
+      title: "Constraint Ablation",
+      variants: "12 variants · R2",
+      stats: ["1,200", "1,200", "800 / 400", "301–400"],
+      href: "#followups?plan=ablation",
+    },
+    {
+      title: "Propagation Mechanism",
+      variants: "9 variants · Probe",
+      stats: ["3", "4 / 4", "9", "80"],
+      href: "#followups?plan=propagation",
+    },
   ];
-  assert.equal(await followOverview.locator(".followup-cards .followup-card").count(), 4);
+  assert.equal(await followOverview.locator(".followup-cards .followup-card").count(), 6);
   for (const [i, item] of expectedBatches.entries()) {
     const card = followOverview.locator(".followup-cards .followup-card").nth(i);
     assert.equal(await card.getAttribute("href"), item.href);
@@ -266,7 +277,7 @@ try {
     await follow.waitForURL(/#followups$/);
     await follow
       .getByRole("heading", {
-        name: "Exploratory measurements · All 4 batches",
+        name: "Follow-up measurements",
         level: 2,
         exact: true,
       })
@@ -421,7 +432,7 @@ try {
   await follow.waitForURL(/#followups$/);
   await follow
     .getByRole("heading", {
-      name: "Exploratory measurements · All 4 batches",
+      name: "Follow-up measurements",
       level: 2,
       exact: true,
     })
@@ -492,7 +503,7 @@ try {
       ["light", "zh-Hant", "補充延伸研究"],
     ]) {
       for (const [name, hash, enTitle, zhTitle] of [
-        ["overview", "#followups", "Exploratory batches", "探索批次"],
+        ["overview", "#followups", "Follow-up studies", "補充研究項目"],
         [
           "w5-holdout",
           "#followups?plan=w5-holdout",
@@ -541,7 +552,7 @@ try {
           .waitFor();
         if (name === "overview") {
           const cards = followupArticle.locator(".followup-cards .followup-card");
-          assert.equal(await cards.count(), 4);
+          assert.equal(await cards.count(), 6);
           const boxes = await cards.evaluateAll((nodes) =>
             nodes.map((node) => {
               const rect = node.getBoundingClientRect();
@@ -549,14 +560,17 @@ try {
             }),
           );
           if (width === 1440) {
-            assert(
-              boxes.every((box) => Math.abs(box.top - boxes[0].top) <= 2),
-              "Overview cards should align in 4 columns at 1440 px",
-            );
-            assert(
-              boxes.every((box, i) => i === 0 || box.left > boxes[i - 1].right),
-              "Overview cards should not overlap horizontally at 1440 px",
-            );
+            // 3 columns × 2 rows at 1440 px
+            for (const row of [boxes.slice(0, 3), boxes.slice(3, 6)]) {
+              assert(
+                row.every((box) => Math.abs(box.top - row[0].top) <= 2),
+                "Overview cards should align in 3 columns per row at 1440 px",
+              );
+              assert(
+                row.every((box, i) => i === 0 || box.left > row[i - 1].right),
+                "Overview cards should not overlap horizontally at 1440 px",
+              );
+            }
           } else {
             assert(
               boxes.every(

@@ -64,15 +64,17 @@ Constraint Ablation P2 and Propagation Mechanism P3).
 
 ### Round 1 · Exploratory Trials
 
-`#followups` opens the Follow-up Studies Overview, showing Round 2 study cards
-separately above the Round 1 aggregate totals across the four exploratory
-batches (7,100 runs) and cards linking to W5 Holdout, B Decomposition, C Context
-and C Random. Repeated variants and seeds in different batches count as separate
-trials. Missing or invalid `plan`, `bg` or `sub` parameters default to
-`#followups`. For a direct link to a batch or background, use
-`#followups?plan=w5-holdout` or `#followups?plan=c-context&bg=A%2BB`. Overview
-requests only `followups/index.json` and `round2/index.json`; each Round 1 batch
-view requests `followups/index.json` and the selected batch on entry.
+`#followups` opens the Follow-up Studies Overview, showing a stratified summary
+panel (Round 1 exploratory totals across the four batches — 7,100 runs — above
+a separate Round 2 summary row for P2 ablation and P3 probe runs, without
+pooling across tiers) and a six-card grid linking to W5 Holdout, B Decomposition,
+C Context, C Random, Constraint Ablation and Propagation Mechanism. Repeated
+variants and seeds in different batches count as separate trials. Missing or
+invalid `plan`, `bg` or `sub` parameters default to `#followups`. For a direct
+link to a batch or background, use `#followups?plan=w5-holdout` or
+`#followups?plan=c-context&bg=A%2BB`. Overview requests only
+`followups/index.json` and `round2/index.json`; each Round 1 batch view requests
+`followups/index.json` and the selected batch on entry.
 [Follow-up Round 1 archives](../docs/experiments/followups)
 
 ### Round 2 · Cross-Solver, Ablations & Propagation Mechanism

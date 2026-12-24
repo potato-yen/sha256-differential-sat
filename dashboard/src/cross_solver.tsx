@@ -123,8 +123,10 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
 
   const cadRuns = order9.reduce((a, k) => a + formal.cadical[k].n, 0);
   const cadWins = order9.reduce((a, k) => a + formal.cadical[k].successes, 0);
-  const bridgeRuns =
-    formal.kissat_bridge["B"].n + formal.kissat_bridge["B+Cs9+Cs10"].n;
+  const bridgeRuns = Object.values(formal.kissat_bridge).reduce(
+    (a, v) => a + v.n,
+    0,
+  );
   const kisRuns = order8.reduce((a, k) => a + formal.kissat[k].n, 0);
   const kisWins = order8.reduce((a, k) => a + formal.kissat[k].successes, 0);
 

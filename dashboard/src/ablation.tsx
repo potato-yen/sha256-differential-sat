@@ -441,8 +441,9 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
   const pathNoE4 = data.families.path.no_e4_slash;
   const repFull = data.families.replication_path.table1_full;
 
-  const w5A: W5Rule = data.w5_rules["A"];
-  const w5Rest: W5Rule = data.w5_rules["A+Cs4+Cs6+Cs7+Cs8+Cs9+Cs10"];
+  const w5Entries: [string, W5Rule][] = Object.entries(data.w5_rules).map(
+    ([name, rule]) => [data.meta.aliases[name] ?? name, rule],
+  );
 
   return (
     <>
@@ -655,12 +656,7 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
             t("Counterexamples", "反例"),
           ]}
         >
-          {(
-            [
-              ["A", w5A],
-              ["A+C\\Cs5", w5Rest],
-            ] as const
-          ).flatMap(([label, rule]) =>
+          {w5Entries.flatMap(([label, rule]) =>
             rule.classes
               .filter((c) => c.label !== "other" || c.n > 0)
               .map((c) => (
@@ -708,6 +704,28 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
         </details>
       </Panel>
 
+      <div className="between">
+        <small>{t("Efficiency comparison scale:", "效率比較尺度：")}</small>
+        <div
+          className="tools"
+          role="group"
+          aria-label={t("Efficiency scale", "效率尺度")}
+        >
+          <button
+            aria-pressed={scale === "par2"}
+            onClick={() => setScale("par2")}
+          >
+            {t("PAR2 (primary)", "PAR2（主尺度）")}
+          </button>
+          <button
+            aria-pressed={scale === "capped"}
+            onClick={() => setScale("capped")}
+          >
+            {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
+          </button>
+        </div>
+      </div>
+
       <ForestPlot
         title={t(
           `Efficiency contrasts · ablation-ac-eff (${scale === "par2" ? "PAR2" : "RMST 300 s"})`,
@@ -733,20 +751,6 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
         title={t("Efficiency family details (ablation-ac-eff, m = 3)", "效率家族統計詳表（ablation-ac-eff, m = 3）")}
         note={effectRuleNote(t)}
       >
-        <div className="tools" role="group" aria-label={t("Efficiency scale", "效率尺度")}>
-          <button
-            aria-pressed={scale === "par2"}
-            onClick={() => setScale("par2")}
-          >
-            {t("PAR2 (primary)", "PAR2（主尺度）")}
-          </button>
-          <button
-            aria-pressed={scale === "capped"}
-            onClick={() => setScale("capped")}
-          >
-            {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
-          </button>
-        </div>
         <PairedFamilyTable items={effItems} />
       </Panel>
     </>

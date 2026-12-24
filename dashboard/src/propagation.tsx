@@ -111,8 +111,15 @@ export function Propagation() {
           ],
         };
 
-        // 5.1 Stage Progression Overview for B (the central test case)
-        const s3B = stage3.by_variant["B"];
+        const s3Variants = stage3.variants;
+        const activeStage2Target = coreTargets.includes(selectedStage2Target)
+          ? selectedStage2Target
+          : coreTargets[0];
+        const s3B = stage3.by_variant["B"] ?? stage3.by_variant[s3Variants[0]];
+        const s3E8 = s3B.distinct_pairs["e8[31]"];
+        const s3E9 = s3B.distinct_pairs["e9[31]"];
+        const e8Repr = s3E8.per_seed[0]?.repr_var ?? 6140;
+        const e9Repr = s3E9.per_seed[0]?.repr_var ?? 6709;
         const stageSummaryRows = [
           {
             stage: t("Stage 1 · Pure BCP", "Stage 1 · 純單元傳播 (BCP)"),
@@ -134,8 +141,8 @@ export function Propagation() {
             diagnostic: false,
             states: coreTargets.map((tgt) => stage2.default["B"].core_states[tgt]),
             note: t(
-              `units=${stage2.default["B"].counters.units}, substituted=${stage2.default["B"].counters.substituted}, sweep_units=0. M2 literals merge into M1 representatives (6140, 6709), still unfixed.`,
-              `units=${stage2.default["B"].counters.units}、substituted=${stage2.default["B"].counters.substituted}、sweep_units=0。M2 變數已合併至 M1 代表元（6140、6709），但代表元本身仍未固定。`,
+              `units=${stage2.default["B"].counters.units}, substituted=${stage2.default["B"].counters.substituted}, sweep_units=0. M2 literals merge into M1 representatives (${e8Repr}, ${e9Repr}), still unfixed.`,
+              `units=${stage2.default["B"].counters.units}、substituted=${stage2.default["B"].counters.substituted}、sweep_units=0。M2 變數已合併至 M1 代表元（${e8Repr}、${e9Repr}），但代表元本身仍未固定。`,
             ),
           },
           {
@@ -146,18 +153,21 @@ export function Propagation() {
               (tgt) => stage2.configurations["B"]["sweepcomplete"].core_states[tgt],
             ),
             note: t(
-              `sweep_units jumps from 0 → ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}; all 4 core targets become fixed_true (M2 via repr 6140/6709).`,
-              `sweep_units 由 0 增至 ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}；全部 4 個核心目標皆固定為 1（M2 經由代表元 6140/6709 解析為固定為 1）。`,
+              `sweep_units jumps from 0 → ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}; all 4 core targets become fixed_true (M2 via repr ${e8Repr}/${e9Repr}).`,
+              `sweep_units 由 0 增至 ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}；全部 4 個核心目標皆固定為 1（M2 經由代表元 ${e8Repr}/${e9Repr} 解析為固定為 1）。`,
             ),
           },
           {
             stage: t("Stage 3 · Default Search & Inprocessing", "Stage 3 · 預設搜尋與 Inprocessing"),
-            scope: t("Full default Kissat search across 20 seeds (201–220, all SAT)", "完整預設搜尋 20 seeds（201–220，全數 SAT）"),
+            scope: t(
+              `Full default Kissat search across ${stage3.seeds.length} seeds (${stage3.seeds[0]}–${stage3.seeds.at(-1)}, all SAT)`,
+              `完整預設搜尋 ${stage3.seeds.length} seeds（${stage3.seeds[0]}–${stage3.seeds.at(-1)}，全數 SAT）`,
+            ),
             diagnostic: false,
             states: null,
             note: t(
-              `e8[31] pair fixed at level 0 in only ${s3B.distinct_pairs["e8[31]"].fixed_seeds}/20 seeds (probing @ 133,018 conflicts); e9[31] pair in ${s3B.distinct_pairs["e9[31]"].fixed_seeds}/20 seeds.`,
-              `e8[31] 等價對僅在 ${s3B.distinct_pairs["e8[31]"].fixed_seeds}/20 個種子於 level 0 固定（probing @ 133,018 次衝突）；e9[31] 等價對為 ${s3B.distinct_pairs["e9[31]"].fixed_seeds}/20。`,
+              `e8[31] pair fixed at level 0 in only ${s3E8.fixed_seeds}/${s3E8.total_seeds} seeds (probing @ ${s3E8.conflicts_median?.toLocaleString("en-US") ?? "—"} conflicts); e9[31] pair in ${s3E9.fixed_seeds}/${s3E9.total_seeds} seeds.`,
+              `e8[31] 等價對僅在 ${s3E8.fixed_seeds}/${s3E8.total_seeds} 個種子於 level 0 固定（probing @ ${s3E8.conflicts_median?.toLocaleString("en-US") ?? "—"} 次衝突）；e9[31] 等價對為 ${s3E9.fixed_seeds}/${s3E9.total_seeds}。`,
             ),
           },
         ];
@@ -168,7 +178,7 @@ export function Propagation() {
         const heatCells = cfgVariants.flatMap((v, row) =>
           cfgOrder.map((cfg, col) => {
             const entry = stage2.configurations[v][cfg];
-            const st = entry.core_states[selectedStage2Target];
+            const st = entry.core_states[activeStage2Target];
             return {
               value: [col, row, stateCode(st)],
               variant: v,
@@ -178,9 +188,21 @@ export function Propagation() {
             };
           }),
         );
+        const presentCodes = new Set(heatCells.map((c) => c.value[2]));
+        const allPieces = [
+          { value: 0, label: t("Unfixed", "未固定"), color: css("border") },
+          { value: 1, label: t("Repr→?", "代表元→?"), color: css("c100") },
+          { value: 2, label: t("Repr→1", "代表元→1"), color: css("accent") },
+          { value: 3, label: t("Fixed 1", "固定為 1"), color: css("ok") },
+          { value: 4, label: t("Fixed 0", "固定為 0"), color: css("error") },
+          { value: 5, label: t("Repr→0", "代表元→0"), color: css("error") },
+          { value: 6, label: t("BVE elim", "BVE 消除"), color: css("c111") },
+        ];
+        const visualPieces = allPieces.filter(
+          (p) => p.value <= 3 || presentCodes.has(p.value),
+        );
 
         // 5.3 Stage 3 deduplicated event plot data
-        const s3Variants = stage3.variants;
         const pairCategories = s3Variants.flatMap((v) => [
           `${shortName(v)} · e8[31]`,
           `${shortName(v)} · e9[31]`,
@@ -211,7 +233,9 @@ export function Propagation() {
           });
         });
 
-        const currentS3 = stage3.by_variant[selectedStage3Variant] ?? stage3.by_variant["B"];
+        const currentS3 =
+          stage3.by_variant[selectedStage3Variant] ??
+          stage3.by_variant[s3Variants[0]];
 
         return (
           <>
@@ -296,19 +320,27 @@ export function Propagation() {
                     ) : (
                       <>
                         <td>
-                          <span className="badge badge-accent">1 / 20 SAT</span>
-                        </td>
-                        <td>
-                          <span className="badge badge-repr">
-                            repr 6140 · 1/20
+                          <span
+                            className={`badge ${s3E8.fixed_seeds > 0 ? "badge-accent" : "badge-muted"}`}
+                          >
+                            {s3E8.fixed_seeds} / {s3E8.total_seeds} SAT
                           </span>
                         </td>
                         <td>
-                          <span className="badge badge-muted">0 / 20 SAT</span>
+                          <span className="badge badge-repr">
+                            repr {e8Repr} · {s3E8.fixed_seeds}/{s3E8.total_seeds}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`badge ${s3E9.fixed_seeds > 0 ? "badge-accent" : "badge-muted"}`}
+                          >
+                            {s3E9.fixed_seeds} / {s3E9.total_seeds} SAT
+                          </span>
                         </td>
                         <td>
                           <span className="badge badge-repr">
-                            repr 6709 · 0/20
+                            repr {e9Repr} · {s3E9.fixed_seeds}/{s3E9.total_seeds}
                           </span>
                         </td>
                       </>
@@ -335,7 +367,7 @@ export function Propagation() {
                 {coreTargets.map((tgt) => (
                   <button
                     key={tgt}
-                    aria-pressed={selectedStage2Target === tgt}
+                    aria-pressed={activeStage2Target === tgt}
                     onClick={() => setSelectedStage2Target(tgt)}
                   >
                     {tgt}
@@ -348,13 +380,13 @@ export function Propagation() {
               <Chart
                 title={
                   t("Variant × Preprocessing State · ", "變體 × 預處理狀態 · ") +
-                  selectedStage2Target
+                  activeStage2Target
                 }
                 note={t(
                   "Distinct colours preserve direct vs representative-substituted states (eliminated_via_repr is never conflated with unfixed). Only non-default sweepcomplete fixes all 4 core targets across B, B+W9+W10 and A+B.",
                   "以不同狀態色清楚區分直接狀態與代表元替換狀態（eliminated_via_repr 絕不與未固定混同）。僅非預設之 sweepcomplete 在 B、B+W9+W10 與 A+B 三組皆固定全部 4 個核心目標。",
                 )}
-                exportMeta={exportMeta(`stage2-heatmap-${selectedStage2Target}`)}
+                exportMeta={exportMeta(`stage2-heatmap-${activeStage2Target}`)}
                 data={heatCells}
                 min={520}
                 height={300}
@@ -379,7 +411,7 @@ export function Propagation() {
                           : st.direct;
                       return (
                         `<strong>${d.variant} · ${d.config}</strong><br>` +
-                        `${selectedStage2Target}: <code>${stateStr}</code><br>` +
+                        `${activeStage2Target}: <code>${stateStr}</code><br>` +
                         `units: ${d.counters.units} · substituted: ${d.counters.substituted}<br>` +
                         `congruent: ${d.counters.congruent} · sweep_units: ${d.counters.sweep_units}`
                       );
@@ -394,28 +426,7 @@ export function Propagation() {
                     itemWidth: 12,
                     textStyle: { color: css("text"), fontSize: 10 },
                     dimension: 2,
-                    pieces: [
-                      {
-                        value: 0,
-                        label: t("Unfixed", "未固定"),
-                        color: css("border"),
-                      },
-                      {
-                        value: 1,
-                        label: t("Repr→?", "代表元→?"),
-                        color: css("c100"),
-                      },
-                      {
-                        value: 2,
-                        label: t("Repr→1", "代表元→1"),
-                        color: css("accent"),
-                      },
-                      {
-                        value: 3,
-                        label: t("Fixed 1", "固定為 1"),
-                        color: css("ok"),
-                      },
-                    ],
+                    pieces: visualPieces,
                   },
                   series: [
                     {
@@ -431,10 +442,16 @@ export function Propagation() {
                             cell.state.direct === "eliminated_via_repr"
                               ? cell.state.resolved === "fixed_true"
                                 ? "repr→1"
-                                : "repr→?"
+                                : cell.state.resolved === "fixed_false"
+                                  ? "repr→0"
+                                  : "repr→?"
                               : cell.state.direct === "fixed_true"
                                 ? "1"
-                                : "?",
+                                : cell.state.direct === "fixed_false"
+                                  ? "0"
+                                  : cell.state.direct === "eliminated_bve"
+                                    ? "BVE"
+                                    : "?",
                         },
                       })),
                     },

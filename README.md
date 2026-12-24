@@ -101,6 +101,8 @@ directory to continue an interrupted batch. Changing the timeout, workers,
 configurations, seeds or code revision requires a new directory. Parameters
 and rules are documented in [EXPERIMENT_DESIGN.md](docs/design/EXPERIMENT_DESIGN.md)
 and [FOLLOWUP_DESIGN.md](docs/followups/round1/FOLLOWUP_DESIGN.md).
+Round 2 extends this with a second solver, ablations and a level-0 propagation study
+([Round 2 overview](docs/followups/round2/README.md)).
 
 ### CNF generation
 

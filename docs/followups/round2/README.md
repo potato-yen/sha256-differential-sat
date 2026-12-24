@@ -17,8 +17,6 @@ records only its own design.
 | [`FOLLOWUP_P2_ABLATION.md`](FOLLOWUP_P2_ABLATION.md) | P2 | Group B and Group C ablation batches with pre-specified families |
 | [`FOLLOWUP_P3_LEVEL0_PROPAGATION.md`](FOLLOWUP_P3_LEVEL0_PROPAGATION.md) | P3 | Whether the solver derives the Cs9 and Cs10 units at level 0 |
 
-The seed diagnostic arrives with the P1 tooling, so its link resolves once that has merged.
-
 ## Tools
 
 | Sub-project | Code | Tests |

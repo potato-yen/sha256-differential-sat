@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-24
 
 ## Current Phase
 
@@ -64,6 +64,9 @@ The [experiment design](design/EXPERIMENT_DESIGN.md) specifies validation gates,
 - [x] Analyze the step-4 carries of all 400 formal collisions with Group A ([step-4 carry analysis](experiments/formal/step4_carry.md))
 - [x] Add matched random controls for Group C and the `c-random` plan: same form and words as each C condition, another bit index where all four known messages agree, five reproducible sets
 - [x] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results ([observation report](followups/round1/FOLLOWUP_OBSERVATION_REPORT.md); archives in [experiments/followups](experiments/followups/))
+- [x] Finalize the [Follow-up Round 2 plans](followups/round2/README.md) (master plan, P1 CaDiCaL, P2 ablation, P3 level-0 propagation) after independent review
+- [x] Implement and test the Round 2 tooling: the shared statistics module `scripts/stats_v2.py` (S0), the ablation plans and pre-specified family report (P2), the CaDiCaL runner, reports and fixed-input checks (P1), and the level-0 propagation check with its read-only Kissat probe (P3)
+- [ ] Run the Round 2 batches on the formal host and report them apart from the formal results: P1 CaDiCaL formal (900 runs) and Kissat bridge (200 runs), P2 ablation (1,200 runs), P3 stages 1-3
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 
@@ -81,6 +84,7 @@ The [experiment design](design/EXPERIMENT_DESIGN.md) specifies validation gates,
 ## Open Decisions
 
 - The [formal manifest](experiments/formal/manifest.json) records the finalized host, resource limits, timeout and seeds.
+- Decision D5 of [P1](followups/round2/FOLLOWUP_P1_CADICAL.md) is settled: CaDiCaL runs with its default options. Under them the seed first reaches the search at the first random walk, so a variant that solves earlier runs one identical search for every seed; the [seed diagnostic](followups/round2/FOLLOWUP_P1_SEED_DIAGNOSTIC.md) records the evidence and the limitations every P1 report must carry.
 - The follow-up experiments in [FOLLOWUP_DESIGN.md](followups/round1/FOLLOWUP_DESIGN.md) are optional exploratory work. The final report is based on the eight formal configurations; follow-up results, if available in time, go to an appendix or a further-work section and do not block the report.
 
 ## Blockers

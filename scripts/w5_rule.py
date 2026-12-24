@@ -2,7 +2,7 @@
 
 Every pair is recomputed by the C reference driver; the archive only supplies the
 message blocks. Use this to reproduce the post hoc observation in
-docs/FOLLOWUP_DESIGN.md (background, item 6) on formal configuration 100. A
+docs/followups/round1/FOLLOWUP_DESIGN.md (background, item 6) on formal configuration 100. A
 hold-out test needs fresh seeds: see scripts/run_followup.py --plan w5-holdout.
 """
 

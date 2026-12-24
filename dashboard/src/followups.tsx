@@ -479,12 +479,16 @@ function Sources() {
           </li>
         ))}
         <li>
-          <a href={sourceRoot + "FOLLOWUP_OBSERVATION_REPORT.md"}>
+          <a
+            href={
+              sourceRoot + "followups/round1/FOLLOWUP_OBSERVATION_REPORT.md"
+            }
+          >
             {t("Follow-up observations", "探索實驗觀察報告")}
           </a>
         </li>
         <li>
-          <a href={sourceRoot + "FOLLOWUP_DESIGN.md"}>
+          <a href={sourceRoot + "followups/round1/FOLLOWUP_DESIGN.md"}>
             {t("Follow-up trial design", "探索實驗設計")}
           </a>
         </li>

@@ -17,7 +17,7 @@ The repository contains:
   hash function handles padding and block chaining. It independently verifies
   every collision the solver returns.
 - A Python encoder that generates the eight 18-step collision CNFs and a
-  shared variable mapping. See the [CNF specification](docs/cnf_encoding_spec.md).
+  shared variable mapping. See the [CNF specification](docs/encoding/cnf_encoding_spec.md).
 - Resumable experiment runners for the pilot, formal and follow-up batches,
   with offline report and analysis tools.
 - A static research dashboard of the published results, deployed at
@@ -29,17 +29,16 @@ The repository contains:
 .
 ├── include/sha256.h        Public API of the SHA-256 reference library
 ├── src/sha256.c            Compression function, message schedule, traces, full hash
-├── sha256-example.c        Usage example (full hash and 18-step compression)
+├── examples/               Usage example (sha256-example.c: full hash and 18-step compression)
 ├── encoder/                Collision CNF generation and Group C random controls
 ├── scripts/                Experiment runners, report generators and offline analyses
 ├── tests/                  C unit tests, literature checks, CNF and experiment tests
 ├── dashboard/              React + ECharts research dashboard (see dashboard/README.md)
 ├── docs/
 │   ├── STATUS.md                   Current research progress and open decisions
-│   ├── EXPERIMENT_DESIGN.md        Pilot and formal experiment design
-│   ├── FOLLOWUP_DESIGN.md          Follow-up experiment design
-│   ├── FOLLOWUP_OBSERVATION_REPORT.md, FOLLOWUP_ANALYSIS.md
-│   ├── cnf_encoding_spec.md        Encoder and mapping contract
+│   ├── encoding/                   CNF encoding specification
+│   ├── design/                     Pilot and formal experiment design
+│   ├── followups/                  Follow-up designs, reports and Round 2 plans (round1/, round2/)
 │   ├── experiments/                Published batches (pilot, formal, followups/*)
 │   ├── validation/                 Literature and auxiliary-condition audits
 │   ├── proposal/                   Research proposal
@@ -76,7 +75,7 @@ assume `KISSAT=build/kissat-4.0.4/build/kissat`.
 
 ```sh
 make          # Build library, example, and test binaries
-make example  # Build and run sha256-example.c (full hash and 18-step compression)
+make example  # Build and run examples/sha256-example.c (full hash and 18-step compression)
 make test     # Run C, hashlib, CNF and experiment analysis tests (no solver)
 make test-c   # Run C tests only
 make test-cnf-kissat KISSAT=build/kissat-4.0.4/build/kissat  # Solver checks
@@ -100,8 +99,8 @@ KISSAT=build/kissat-4.0.4/build/kissat
 All runners are resumable: rerun the same command on the same output
 directory to continue an interrupted batch. Changing the timeout, workers,
 configurations, seeds or code revision requires a new directory. Parameters
-and rules are documented in [EXPERIMENT_DESIGN.md](docs/EXPERIMENT_DESIGN.md)
-and [FOLLOWUP_DESIGN.md](docs/FOLLOWUP_DESIGN.md).
+and rules are documented in [EXPERIMENT_DESIGN.md](docs/design/EXPERIMENT_DESIGN.md)
+and [FOLLOWUP_DESIGN.md](docs/followups/round1/FOLLOWUP_DESIGN.md).
 
 ### CNF generation
 

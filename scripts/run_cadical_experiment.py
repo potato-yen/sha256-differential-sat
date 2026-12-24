@@ -80,9 +80,16 @@ def classify(returncode, stdout_text, signalled, elapsed, timeout, *, budget=Fal
     A run stopped by a conflict budget (--conflict-limit) exits 0 and prints no
     's' status line at all, so that pair means UNKNOWN only when a budget is set;
     without one it is an error, never a silent unsolved run.
+
+    A status line always wins over the clock and over the signal. CaDiCaL prints
+    no 's' line when it is terminated, so a timeout still has none, but a run
+    that printed 's SATISFIABLE' and only then met the deadline keeps its result:
+    it is decoded and verified, and its PAR2 scores it as unsolved because
+    seconds > timeout (Late SAT). The same rule keeps an unexpected
+    's UNSATISFIABLE' visible instead of burying it in the timeouts.
     """
     line = status_line(stdout_text)
-    if signalled or (line is None and elapsed >= timeout):
+    if line is None and (signalled or elapsed >= timeout):
         return "TIMEOUT"
     if line is None and returncode == 0 and budget:
         return "UNKNOWN"

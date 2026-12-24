@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import random
+import shutil
 import stat
 import subprocess
 from tempfile import TemporaryDirectory
@@ -18,7 +19,7 @@ from scripts.run_cadical_experiment import (
 )
 from scripts.summarize_cadical import (
     CROSS_KEYS, FACTORS, MASK_TO_VARIANT, VARIANT_TO_MASK, batch_report, cross_family, cross_report,
-    deterministic_variants, read_cadical,
+    deterministic_variants, read_cadical, seed_label,
 )
 from scripts.summarize_experiment import CONFIGS
 
@@ -68,6 +69,10 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(classify(143, REAL_STDOUT, True, TIMEOUT, TIMEOUT), "TIMEOUT")
         self.assertEqual(classify(0, REAL_STDOUT, False, TIMEOUT, TIMEOUT), "TIMEOUT")
         self.assertEqual(classify(10, sat, False, TIMEOUT, TIMEOUT), "SAT")
+        # A status line wins over the clock and over the signal: a SAT that raced the terminate is
+        # still decoded, verified and scored as a Late SAT, and a surprise UNSAT stays visible.
+        self.assertEqual(classify(10, sat, True, TIMEOUT, TIMEOUT), "SAT")
+        self.assertEqual(classify(20, "s UNSATISFIABLE\n", True, TIMEOUT, TIMEOUT), "UNSAT")
         # A conflict budget stops CaDiCaL with exit 0 and no status line at all.
         budget_out = "c conflicts: 5000\nc exit 0\n"
         self.assertEqual(classify(0, budget_out, False, 1.0, TIMEOUT, budget=True), "UNKNOWN")
@@ -200,6 +205,21 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("| `B` | 3 | 3 | 3 | 1 | 1 / 3 |", text)  # one witness, three seeds
             self.assertIn("CaDiCaL pilot batch", text)
 
+            # Every row must also match its own shard manifest, field by field.
+            for field, value in (("workers", "99"), ("nvars", "1"), ("nclauses", "1"), ("plan", "followup")):
+                tampered = self.root / f"tampered-{field}"
+                shutil.copytree(shards[0], tampered)
+                rows = (tampered / "runs.csv").read_text(encoding="utf-8").splitlines()
+                header = rows[0].split(",")
+                body = rows[1].split(",")
+                body[header.index(field)] = value
+                (tampered / "runs.csv").write_text("\n".join([rows[0], ",".join(body), *rows[2:]]) + "\n",
+                                                   encoding="utf-8")
+                with self.subTest(field=field), self.assertRaises(ValueError) as caught:
+                    read_cadical(tampered / "manifest.json", tampered / "runs.csv",
+                                 [(shards[1] / "manifest.json", shards[1] / "runs.csv")])
+                self.assertIn(field, str(caught.exception))
+
             diag = self.root / "diag"
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(run_main([str(diag), "--phase", "diagnostic", "--variants", "B", "--seeds", "1", "2",
@@ -300,9 +320,20 @@ class CrossSolverTests(unittest.TestCase):
         self.assertIn("Solver × A × B × C", text)
         self.assertIn("RMST(300 s)", text)
         self.assertIn("Kissat bridge", text)
+        self.assertIn("| m5 |", text)                    # within one solver this change is M5, not M6
         self.assertIn("not that the", text)              # the no-equivalence caveat
         for key in CROSS_KEYS[:7]:
             self.assertIn(f"Solver × {key} ", text)
+
+    def test_seed_label_keeps_gaps_visible(self):
+        self.assertEqual(seed_label([101, 102, 103]), "101–103")
+        self.assertEqual(seed_label([101, 103, 104]), "101, 103, 104")
+        manifest, runs, timeout = self.cad
+        kept = [s for s in manifest["seeds"] if s != 120]
+        text = cross_report((dict(manifest, seeds=kept), runs, timeout), self.kis, self.bridge,
+                            resamples=50, permutations=200)
+        self.assertIn("seeds 101, 102, 103", text)
+        self.assertNotIn("seeds 101–140;", text)
 
 
 class BatchReportTests(unittest.TestCase):
@@ -323,6 +354,9 @@ class BatchReportTests(unittest.TestCase):
                 runs[name, seed] = row
         manifest = dict(formal_manifest(), seeds=seeds)
         self.assertEqual(deterministic_variants(manifest, runs), ["B+C", "B+Cs9+Cs10"])
+        # Equal counters but a different witness is not one repeated search.
+        other = {**runs, ("B+C", seeds[0]): dict(runs["B+C", seeds[0]], m1_hex="cc")}
+        self.assertEqual(deterministic_variants(manifest, other), ["B+Cs9+Cs10"])
         text = batch_report(manifest, runs, timeout, resamples=100, permutations=100)
         self.assertIn("Seed sensitivity of each variant (decision D5)", text)
         self.assertIn("one identical search for all 10 seeds", text)

@@ -28,8 +28,8 @@ from scripts import stats_v2
 from scripts.followup import parse_variant
 from scripts.summarize_experiment import CONFIGS, read_manifest, read_runs
 from scripts.summarize_followup import (
-    ALPHA, _paired_item, deviation_table, fmt, paired_family, paired_table, path_family, path_table,
-    read_batch, rule_statistics,
+    ALPHA, _p, _paired_item, deviation_table, fmt, paired_family, paired_table, path_family,
+    path_table, read_batch, rule_statistics,
 )
 from scripts.followup import format_w5_table
 
@@ -84,6 +84,11 @@ def read_cadical(manifest_path, runs_path, shards=()):
                     raise ValueError(f"duplicate run {key}")
                 if row["variant"] not in manifest["variants"] or key[1] not in part["shard_seeds"]:
                     raise ValueError(f"run {key} is not in its shard manifest")
+                for field in ("phase", "plan", "workers", "nvars"):
+                    if row[field] != str(part[field]):
+                        raise ValueError(f"run {key} has a different {field} than its shard manifest")
+                if row["nclauses"] != str(part["nclauses"][row["variant"]]):
+                    raise ValueError(f"run {key} has a different nclauses than its shard manifest")
                 if row["status"] not in STATUSES:
                     raise ValueError(f"run {key} has status {row['status']!r}: resolve errors before reporting")
                 if row["status"] == "UNSAT":
@@ -178,12 +183,15 @@ def deterministic_variants(manifest, runs):
     first random walk, about 17,000 conflicts into these instances, so a
     variant that finishes earlier runs one search for every seed. Such a
     variant is one measurement repeated, and the only variation left in its
-    PAR2 is wall-clock timing.
+    PAR2 is wall-clock timing. The trace compared per seed is the counter
+    triple together with the witness, so seeds that agree on the counters but
+    returned different messages do not count as one search.
     """
     found = []
     for name in manifest["variants"]:
         rows = [runs[name, s] for s in manifest["seeds"]]
-        traces = {(r["conflicts"], r["decisions"], r["propagations"]) for r in rows}
+        traces = {(r["conflicts"], r["decisions"], r["propagations"], r["m1_hex"], r["m2_hex"])
+                  for r in rows}
         if len(rows) > 1 and len(traces) == 1 and all(r["status"] == "SAT" for r in rows):
             found.append(name)
     return found
@@ -194,7 +202,7 @@ def determinism_section(manifest, runs, contrasts):
     fixed = deterministic_variants(manifest, runs)
     if not fixed:
         return ("Every variant's search varied with the seed, so no contrast rests on timing alone "
-                "(decision D5; distinct conflicts, decisions and propagations per variant).")
+                "(decision D5; distinct conflicts, decisions, propagations or witness per variant).")
     both = [cid for cid, before, after, *_ in contrasts if before in fixed and after in fixed]
     one = [cid for cid, before, after, *_ in contrasts if (before in fixed) != (after in fixed)]
     lines = [
@@ -247,14 +255,20 @@ def path_family_c(manifest, runs):
     return items
 
 
+def seed_label(seeds):
+    """A contiguous seed set as a range, any other as the list it is."""
+    if seeds == list(range(seeds[0], seeds[-1] + 1)):
+        return f"{seeds[0]}–{seeds[-1]}"
+    return ", ".join(map(str, seeds))
+
+
 def batch_report(manifest, runs, timeout, *, resamples=10000, permutations=100000):
     env, seeds = manifest["environment"], manifest["seeds"]
-    seed_label = f"{seeds[0]}–{seeds[-1]}" if seeds == list(range(seeds[0], seeds[-1] + 1)) else ", ".join(map(str, seeds))
     sections = [
         f"# CaDiCaL {manifest['phase']} batch",
         f"Source: {manifest['source']}. CaDiCaL {manifest['solver_version']} (commit {manifest['solver_commit'][:12]}, "
         f"{manifest['solver_compiler']}, `{manifest['solver_build_flags']}`), options "
-        f"`{' '.join(manifest['solver_options']) or 'default'}`. Seeds {seed_label} ({len(seeds)}), timeout "
+        f"`{' '.join(manifest['solver_options']) or 'default'}`. Seeds {seed_label(seeds)} ({len(seeds)}), timeout "
         f"{manifest['timeout_seconds']} s, {manifest['workers']} workers, {env['cpu']}, {env['os']}, git "
         f"{manifest['git_revision']}, Python {manifest['python_version']} (batch) / {platform.python_version()} (report). "
         "Report apart from every Kissat batch.",
@@ -366,7 +380,7 @@ def cross_table(items, with_ratio):
         lo, hi = item["ci"]["ci95"]
         row = (f"| Solver × {'(B→B+Cs9+Cs10)' if item['key'] == 'Cs9+10' else item['key']} | {item['cadical']:+.3f} "
                f"| {item['kissat']:+.3f} | {item['perm']['diff']:+.3f} | [{lo:+.3f}, {hi:+.3f}] "
-               f"| {item['perm']['pvalue']:.4f} | {item['p_adj']:.4f} |")
+               f"| {_p(item['perm']['pvalue'])} | {_p(item['p_adj'])} |")
         if with_ratio:
             r = item["ratio"]
             ci = "—" if r["ci95"] is None else f"[{r['ci95'][0]:+.3f}, {r['ci95'][1]:+.3f}]"
@@ -380,9 +394,9 @@ def cross_report(cad, kis, bridge, *, resamples=10000, permutations=100000):
     (cm, cr, ct), (km, _, _), (bm, br, bt) = cad, kis, bridge
     sections = [
         "# Cross-solver comparison: CaDiCaL formal vs Kissat 4.0.4 (Family P1-D, M6)",
-        f"CaDiCaL {cm['solver_version']} seeds {cm['seeds'][0]}–{cm['seeds'][-1]}; Kissat formal seeds "
-        f"{km['seeds'][0]}–{km['seeds'][-1]} (observed before this study); Kissat bridge seeds "
-        f"{bm['seeds'][0]}–{bm['seeds'][-1]} (new). Each solver is an independent sample: runs are never paired "
+        f"CaDiCaL {cm['solver_version']} seeds {seed_label(cm['seeds'])}; Kissat formal seeds "
+        f"{seed_label(km['seeds'])} (observed before this study); Kissat bridge seeds "
+        f"{seed_label(bm['seeds'])} (new). Each solver is an independent sample: runs are never paired "
         "across solvers by seed number. Primary test: Welch-t studentized permutation on per-seed contrasts "
         f"({permutations:,} permutations), Holm over the 8 contrasts; 95 % CIs from independent resampling "
         f"({resamples:,}). A Holm p ≥ 0.05 means no cross-solver difference was detected, not that the "
@@ -404,9 +418,10 @@ def cross_report(cad, kis, bridge, *, resamples=10000, permutations=100000):
                     "structural difference and is not part of the m = 8 family.")
     capped = cross_family(cad, kis, bridge, "capped", resamples=resamples, permutations=permutations)
     sections.append(f"## Capped time = RMST({ct:g} s) (sensitivity, own Holm m = 8)\n\n" + cross_table(capped, False))
-    bridge_items = paired_family(bm, br, bt, "kissat-bridge", "par2", [("m6", "B", "B+Cs9+Cs10")],
+    bridge_items = paired_family(bm, br, bt, "kissat-bridge", "par2", [("m5", "B", "B+Cs9+Cs10")],
                                  resamples=resamples, permutations=permutations)
-    sections.append("## Kissat bridge: B → B+Cs9+Cs10 (new data, m = 1)\n\n" + paired_table(bridge_items))
+    sections.append("## Kissat bridge: B → B+Cs9+Cs10 (Family P1-B, M5, inside Kissat; new data, m = 1)"
+                    "\n\n" + paired_table(bridge_items))
     return "\n\n".join(sections) + "\n"
 
 

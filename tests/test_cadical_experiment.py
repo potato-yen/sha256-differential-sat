@@ -17,7 +17,8 @@ from scripts.run_cadical_experiment import (
     CADICAL_COMMIT, CADICAL_VERSION, P1_VARIANTS, classify, main as run_main, parse_cadical_stats, status_line,
 )
 from scripts.summarize_cadical import (
-    CROSS_KEYS, FACTORS, MASK_TO_VARIANT, VARIANT_TO_MASK, batch_report, cross_family, cross_report, read_cadical,
+    CROSS_KEYS, FACTORS, MASK_TO_VARIANT, VARIANT_TO_MASK, batch_report, cross_family, cross_report,
+    deterministic_variants, read_cadical,
 )
 from scripts.summarize_experiment import CONFIGS
 
@@ -210,6 +211,14 @@ class RunnerTests(unittest.TestCase):
                 self.assertIn("--conflict-limit is required for, and only for", err.getvalue())
 
 
+def formal_manifest():
+    return dict(plan="cadical", phase="formal", timeout_seconds=300, workers=12, solver_version="2.2.1",
+                solver_commit=CADICAL_COMMIT, solver_compiler="g++", solver_build_flags="-O3",
+                solver_options=[], git_revision="deadbeef", environment=dict(cpu="test", os="test"),
+                python_version="3.12.0", source="docs/followups/round2/FOLLOWUP_P1_CADICAL.md",
+                variants={n: [] for n in [*VARIANT_TO_MASK, "B+Cs9+Cs10"]})
+
+
 def fake_row(seconds, timeout, *, success=True, deviations="", conflicts="10"):
     return dict(status="SAT" if success else "TIMEOUT", seconds=seconds, success=success,
                 par2=seconds if success else 2 * timeout, deviations=deviations, conflicts=conflicts,
@@ -297,6 +306,30 @@ class CrossSolverTests(unittest.TestCase):
 
 
 class BatchReportTests(unittest.TestCase):
+    def test_deterministic_variants_are_named_and_their_contrasts_flagged(self):
+        """Decision D5: under locked defaults a fast variant runs one search for every seed."""
+        timeout, seeds = 300.0, list(range(101, 111))
+        runs = {}
+        for name in [*VARIANT_TO_MASK, "B+Cs9+Cs10"]:
+            for index, seed in enumerate(seeds):
+                # B+C and B+Cs9+Cs10 finish before the first random walk: identical statistics,
+                # only the wall clock differs. Every other variant varies with the seed.
+                frozen = name in ("B+C", "B+Cs9+Cs10")
+                row = fake_row(1.0 + index * 0.1 if frozen else 40.0 + index, timeout,
+                               conflicts="1011" if frozen else str(20000 + index))
+                row["seed"] = seed
+                if not frozen:
+                    row["decisions"] = str(500000 + index)
+                runs[name, seed] = row
+        manifest = dict(formal_manifest(), seeds=seeds)
+        self.assertEqual(deterministic_variants(manifest, runs), ["B+C", "B+Cs9+Cs10"])
+        text = batch_report(manifest, runs, timeout, resamples=100, permutations=100)
+        self.assertIn("Seed sensitivity of each variant (decision D5)", text)
+        self.assertIn("one identical search for all 10 seeds", text)
+        self.assertIn("`B+C`, `B+Cs9+Cs10`", text)
+        self.assertIn("**both** arms are deterministic (b2)", text)      # B+Cs9+Cs10 → B+C
+        self.assertIn("one deterministic arm (a2, a6, b1, x4)", text)
+
     def test_formal_report_has_every_family(self):
         timeout = 300.0
         rng = random.Random(11)

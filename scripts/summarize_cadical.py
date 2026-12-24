@@ -171,6 +171,50 @@ def seed_diagnostics(manifest, runs):
     return "\n".join(summary) + "\n\n" + "\n".join(lines)
 
 
+def deterministic_variants(manifest, runs):
+    """Variants whose every seed ran the same search (decision D5, defaults locked).
+
+    Under CaDiCaL's default options the seed first reaches the search at the
+    first random walk, about 17,000 conflicts into these instances, so a
+    variant that finishes earlier runs one search for every seed. Such a
+    variant is one measurement repeated, and the only variation left in its
+    PAR2 is wall-clock timing.
+    """
+    found = []
+    for name in manifest["variants"]:
+        rows = [runs[name, s] for s in manifest["seeds"]]
+        traces = {(r["conflicts"], r["decisions"], r["propagations"]) for r in rows}
+        if len(rows) > 1 and len(traces) == 1 and all(r["status"] == "SAT" for r in rows):
+            found.append(name)
+    return found
+
+
+def determinism_section(manifest, runs, contrasts):
+    """State which variants are deterministic and which contrasts that weakens."""
+    fixed = deterministic_variants(manifest, runs)
+    if not fixed:
+        return ("Every variant's search varied with the seed, so no contrast rests on timing alone "
+                "(decision D5; distinct conflicts, decisions and propagations per variant).")
+    both = [cid for cid, before, after, *_ in contrasts if before in fixed and after in fixed]
+    one = [cid for cid, before, after, *_ in contrasts if (before in fixed) != (after in fixed)]
+    lines = [
+        "CaDiCaL runs with its default options (locked before this batch). Its seed first reaches the "
+        f"search at the first random walk, so {', '.join(f'`{n}`' for n in fixed)} ran **one identical "
+        f"search for all {len(manifest['seeds'])} seeds**: for these the seeds are one measurement repeated, "
+        "not independent searches, and inference about them generalizes to that search alone.",
+        "",
+    ]
+    if both:
+        lines.append(f"- Contrasts whose **both** arms are deterministic ({', '.join(both)}): their spread is "
+                     "wall-clock timing only. Read the point estimate, not the interval, as evidence about search.")
+    if one:
+        lines.append(f"- Contrasts with one deterministic arm ({', '.join(one)}): the varying arm still carries "
+                     "real search variation.")
+    lines.append("- Low randomization is a property of the solver's design. Differing conflict counts would not "
+                 "have shown that seeds are statistically independent either.")
+    return "\n".join(lines)
+
+
 def finish_family(items):
     """Holm-adjust a one-sample family in place and label it like paired_family."""
     primary = stats_v2.holm_adjust([i["boot"]["pvalue"] for i in items])
@@ -225,6 +269,8 @@ def batch_report(manifest, runs, timeout, *, resamples=10000, permutations=10000
                         "the searches are statistically independent, and low variation may be a property "
                         "of the solver. Timed-out runs vary with the wall clock; use the diagnostic phase "
                         "(fixed conflict budget) to judge them.")
+    sections.append("## Seed sensitivity of each variant (decision D5)\n\n"
+                    + determinism_section(manifest, runs, [*FAMILY_A, *FAMILY_B, *EXPLORATORY]))
     complete = set(manifest["variants"]) >= {*VARIANT_TO_MASK, "B+Cs9+Cs10"}
     if manifest["phase"] == "formal" and complete:
         options = dict(resamples=resamples, permutations=permutations)
@@ -342,6 +388,14 @@ def cross_report(cad, kis, bridge, *, resamples=10000, permutations=100000):
         f"({resamples:,}). A Holm p ≥ 0.05 means no cross-solver difference was detected, not that the "
         "solvers agree.",
     ]
+    fixed = deterministic_variants(cm, cr)
+    if fixed:
+        sections.append("CaDiCaL ran with its default options, where the seed first reaches the search at the "
+                        f"first random walk: {', '.join(f'`{n}`' for n in fixed)} ran one identical search for "
+                        "every seed, so their contribution to a contrast varies only by wall-clock timing. "
+                        "Kissat 4.0.4 randomizes from the start, so the two samples differ in how much search "
+                        "variation they carry; this is a limitation of the comparison, not an effect of the "
+                        "constraints.")
     primary = cross_family(cad, kis, bridge, "par2", resamples=resamples, permutations=permutations)
     sections.append("## PAR2 (primary, m = 8) with the ratio sensitivity\n\n" + cross_table(primary, True)
                     + "\n\nRatio sensitivity: each factorial effect divided by that solver's mean PAR2 over its "

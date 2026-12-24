@@ -44,7 +44,7 @@ new file mode 100644
 index 0000000..9e7e693
 --- /dev/null
 +++ b/src/l0probe.c
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,174 @@
 +/* Read-only level-0 observation points (see l0probe.h).
 +
 +   KISSAT_LEVEL0_LOG=<path>   write one JSON object per line to <path>:
@@ -89,6 +89,10 @@ index 0000000..9e7e693
 +        perror ("kissat level0 probe: can not open KISSAT_LEVEL0_LOG");
 +        exit (1);
 +      }
++      /* Line buffered: a run killed at the timeout never reaches the final
++         flush, so a whole stdio block of events would be lost or cut in half
++         and the JSONL log would no longer parse. */
++      setvbuf (output, NULL, _IOLBF, 0);
 +    }
 +  }
 +  return output;

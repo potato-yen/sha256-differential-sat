@@ -18,7 +18,9 @@ decision level 0:
 Gates for the tool, as opposed to observations: the original Kissat tree and
 binary are unchanged; the probe matches the original run for run (status,
 model and every integer statistics counter); and the units in DRAT proofs from
-the unmodified Kissat are a subset of the probe's level-0 events.
+the unmodified Kissat are a subset of the probe's level-0 events. A gate that
+ran and did not pass is named in report.md and makes this command exit 1, so a
+failure cannot be skipped silently by a script that only checks the status.
 
 Probe states: fixed_true, fixed_false, unfixed, eliminated_via_repr (with
 the representative's resolved state) and eliminated_bve (not decidable, never
@@ -41,6 +43,7 @@ from pathlib import Path
 import platform
 import re
 import signal
+from statistics import median
 import subprocess
 import sys
 import tempfile
@@ -501,30 +504,57 @@ def _state(entry):
     return entry["direct"]
 
 
+def gate_verdicts(results):
+    """Every tool gate that ran, as name -> passed.
+
+    These are the gates of the tool itself, so a failure makes the whole run
+    worthless and main() exits non-zero on it. The stage outcomes for the real
+    variants are observations and are never gated here.
+    """
+    gates = results.get("gates", {})
+    verdicts = {}
+    if "original_before" in gates and "original_after" in gates:
+        before, after = gates["original_before"], gates["original_after"]
+        verdicts["original_unchanged"] = before == after and before["clean"]
+    if "stage1" in results and "stage1_probe" in results:
+        verdicts["stage1_python_equals_probe"] = all(
+            r["agree"] and r.get("targets_agree", True) and r["no_search"]
+            for r in results["stage1_probe"].values())
+    if "drift" in gates:
+        verdicts["zero_drift"] = all(r["same_status"] and r["same_model"] and not r["differing_counters"]
+                                     for r in gates["drift"].values())
+    if "drat" in gates:
+        verdicts["drat_subset"] = all(r["passed"] for r in gates["drat"].values())
+    return verdicts
+
+
 def probe_report(results, manifest):
     lines = []
     gates = results.get("gates", {})
-    if gates:
+    verdicts = gate_verdicts(results)
+    if verdicts:
         lines += ["## Tool gates", ""]
-        integrity = gates["original_before"], gates["original_after"]
-        lines.append(f"- Original Kissat unchanged: {'yes' if integrity[0] == integrity[1] and integrity[0]['clean'] else 'NO'} "
-                     f"(commit {integrity[0]['commit'][:7]}, binary {integrity[0]['binary_sha256'][:12]}…).")
-        if "stage1" in results and "stage1_probe" in results:
-            agree = all(r["agree"] and r.get("targets_agree", True) and r["no_search"] for r in results["stage1_probe"].values())
+        if "original_unchanged" in verdicts:
+            integrity = gates["original_before"]
+            lines.append(f"- Original Kissat unchanged: {'yes' if verdicts['original_unchanged'] else 'NO'} "
+                         f"(commit {integrity['commit'][:7]}, binary {integrity['binary_sha256'][:12]}…).")
+        if "stage1_python_equals_probe" in verdicts:
             lines.append(f"- Stage 1 Python BCP = probe `{' '.join(STAGE1_OPTIONS)}` on every variant: "
-                         f"{'yes' if agree else 'NO'}.")
-        if "drift" in gates:
-            drift = gates["drift"]
-            ok = all(r["same_status"] and r["same_model"] and not r["differing_counters"] for r in drift.values())
+                         f"{'yes' if verdicts['stage1_python_equals_probe'] else 'NO'}.")
+        if "zero_drift" in verdicts:
+            drift, ok = gates["drift"], verdicts["zero_drift"]
             lines.append(f"- Same-host zero drift, probe vs original, {len(drift)} runs: {'yes' if ok else 'NO'}"
                          + ("" if ok else f" ({[k for k, r in drift.items() if r['differing_counters'] or not r['same_model']]})")
                          + ".")
-        if "drat" in gates:
+        if "drat_subset" in verdicts:
             drat = gates["drat"]
             lines.append(f"- DRAT units ⊆ probe level-0 events (`{DRAT_VARIANT}`, seeds {', '.join(map(str, drat))}): "
-                         f"{'yes' if all(r['passed'] for r in drat.values()) else 'NO'} "
+                         f"{'yes' if verdicts['drat_subset'] else 'NO'} "
                          f"(proof units / probe events / surplus: "
                          + "; ".join(f"{r['drat_units']} / {r['probe_fixed']} / {r['surplus']}" for r in drat.values()) + ").")
+        failed = sorted(name for name, passed in verdicts.items() if not passed)
+        lines.append(f"- **Gates failed: {', '.join(failed)}. Read nothing below as evidence.**" if failed
+                     else f"- All {len(verdicts)} gates that ran passed.")
     if "stage2" in results:
         stage = results["stage2"]
         lines += ["", "## Stage 2: initial preprocessing, no decision", "",
@@ -538,13 +568,14 @@ def probe_report(results, manifest):
                          + " | ".join(_state(row["states"][t]) for t in CORE_TARGETS) + " |")
         if stage["configurations"]:
             lines += ["", "### Sub-switch and effort sensitivity", "",
-                      "| Variant | Configuration | units | substituted | sweep_units | " + " | ".join(CORE_TARGETS) + " |",
-                      "|---|---|---:|---:|---:|" + "---|" * len(CORE_TARGETS)]
+                      "| Variant | Configuration | units | substituted | congruent | sweep_units | "
+                      + " | ".join(CORE_TARGETS) + " |",
+                      "|---|---|---:|---:|---:|---:|" + "---|" * len(CORE_TARGETS)]
             for name, configs in stage["configurations"].items():
                 for config, row in configs.items():
                     c = row["counters"]
                     lines.append(f"| `{name}` | {config}{'' if row['no_search'] else ' (search!)'} | {c['units']} "
-                                 f"| {c['substituted']} | {c['sweep_units']} | "
+                                 f"| {c['substituted']} | {c['congruent']} | {c['sweep_units']} | "
                                  + " | ".join(_state(row["states"][t]) for t in CORE_TARGETS) + " |")
     if "stage3" in results:
         lines += ["", "## Stage 3: default search", "",
@@ -558,7 +589,7 @@ def probe_report(results, manifest):
             for target in CORE_TARGETS:
                 firsts = [r["first"][target] for r in rows.values() if r["first"][target]]
                 conflicts = sorted(f["conflicts"] for f in firsts)
-                spread = "—" if not conflicts else (f"{conflicts[0]} / {conflicts[len(conflicts) // 2]} / {conflicts[-1]}")
+                spread = "—" if not conflicts else f"{conflicts[0]} / {median(conflicts):g} / {conflicts[-1]}"
                 phases = Counter(f["phase"] for f in firsts)
                 finals = Counter(_state(r["final"][target]) for r in rows.values())
                 lines.append(f"| `{name}` | {len(rows)} | {dict(statuses)} | {target} | {len(firsts)}/{len(rows)} "
@@ -573,7 +604,7 @@ def report(manifest, results):
         "Every target state below is an observation; tool correctness rests on tests/test_level0.py and the gates.",
     ]
     text = "\n\n".join(head) + "\n\n"
-    if "gates" in results or "stage2" in results or "stage3" in results:
+    if {"gates", "stage1_probe", "stage2", "stage3"} & set(results):
         text += probe_report(results, manifest) + "\n"
     if "stage1" in results:
         text += stage1_report(manifest, results["stage1"])
@@ -610,7 +641,8 @@ def main(argv=None):
     if uses_probe and not args.skip_gates:
         results["gates"]["drift"] = drift_gate(args.kissat, args.kissat_probe, cnf_dir, args.variants, mapping,
                                                DRIFT_SEEDS)
-        results["gates"]["drat"] = drat_check(args.kissat, args.kissat_probe, cnf_dir, mapping, DRAT_SEEDS)
+        if DRAT_VARIANT in args.variants:
+            results["gates"]["drat"] = drat_check(args.kissat, args.kissat_probe, cnf_dir, mapping, DRAT_SEEDS)
     if uses_probe:
         results["gates"]["original_after"] = original_integrity()
     manifest = dict(
@@ -625,13 +657,18 @@ def main(argv=None):
             stage1_options=list(STAGE1_OPTIONS), stage2_options=list(STAGE2_GATE),
             stage2_configurations={k: list(v) for k, v in STAGE2_CONFIGS.items()},
             stage3_seeds=args.seeds, timeout_seconds=TIMEOUT, drift_seeds=list(DRIFT_SEEDS),
-            drat=dict(variant=DRAT_VARIANT, seeds=list(DRAT_SEEDS)), platform=platform.platform(),
+            drat=dict(variant=DRAT_VARIANT, seeds=list(DRAT_SEEDS),
+                      ran="drat" in results.get("gates", {})), platform=platform.platform(),
         )
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (args.output / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     text = report(manifest, results)
     (args.output / "report.md").write_text(text, encoding="utf-8")
     sys.stdout.write(text)
+    failed = sorted(name for name, passed in gate_verdicts(results).items() if not passed)
+    if failed:
+        print(f"level-0 tool gates failed: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
 
 

@@ -15,10 +15,11 @@ import random
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from scripts.check_level0 import (
-    CORE_TARGETS, STAGE1_OPTIONS, STAGE2_CONFIGS, STAGE2_GATE, bcp_fixpoint, first_fixing, literal_state, main,
-    read_dimacs, run_kissat, target_literals,
+    CORE_TARGETS, DRAT_VARIANT, STAGE1_OPTIONS, STAGE2_CONFIGS, STAGE2_GATE, bcp_fixpoint, first_fixing,
+    gate_verdicts, literal_state, main, probe_report, read_dimacs, run_kissat, target_literals,
 )
 from scripts.followup import verify_variant_batch, write_variant_batch
 from test_cnf import pin_block, propagate
@@ -302,6 +303,32 @@ class ProbeDriftTests(unittest.TestCase):
         self.assertTrue(b["events"])
 
 
+class ProbeReportTests(unittest.TestCase):
+    """The report tables of the probe stages, on synthetic results."""
+
+    def stage2_entry(self, **counters):
+        base = dict(units=1, substituted=2, congruent=3, sweep_units=4, eliminated=0, conflicts=0, decisions=0)
+        return dict(status="UNKNOWN", no_search=True, states={t: None for t in CORE_TARGETS},
+                    counters={**base, **counters})
+
+    def test_sub_switch_table_shows_the_congruence_counter(self):
+        results = {"stage2": {"default": {"B": self.stage2_entry()},
+                              "configurations": {"B": {"no-congruence": self.stage2_entry(congruent=0)}}}}
+        text = probe_report(results, {})
+        self.assertIn("| Variant | Configuration | units | substituted | congruent | sweep_units |", text)
+        self.assertIn("| `B` | no-congruence | 1 | 2 | 0 | 4 |", text)
+
+    def test_stage3_conflict_median_averages_an_even_count(self):
+        rows = {}
+        for seed, conflicts in zip(range(201, 205), (10, 20, 30, 41)):
+            rows[seed] = dict(status="SAT",
+                              counters=dict(conflicts=conflicts, decisions=1, propagations=2),
+                              first={t: dict(conflicts=conflicts, phase="focused") for t in CORE_TARGETS},
+                              final={t: None for t in CORE_TARGETS})
+        text = probe_report({"stage3": {"B": rows}}, {})
+        self.assertIn("| 10 / 25 / 41 |", text)          # not the upper-middle 30
+
+
 class CommandLineTests(unittest.TestCase):
     def test_writes_manifest_results_and_report(self):
         with TemporaryDirectory() as tmp:
@@ -318,6 +345,55 @@ class CommandLineTests(unittest.TestCase):
             self.assertIn("| `B+Cs9` |", (out / "report.md").read_text())
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main([str(out)])
+
+    def test_gate_verdicts_cover_every_gate_that_ran(self):
+        integrity = dict(commit="a" * 40, clean=True, binary_sha256="b" * 64)
+        results = {
+            "gates": {
+                "original_before": integrity, "original_after": integrity,
+                "drift": {"B/201": dict(same_status=True, same_model=True, differing_counters=[])},
+                "drat": {201: dict(passed=True)},
+            },
+            "stage1": {}, "stage1_probe": {"B": dict(agree=True, targets_agree=True, no_search=True)},
+        }
+        self.assertEqual(gate_verdicts(results), dict(original_unchanged=True, stage1_python_equals_probe=True,
+                                                      zero_drift=True, drat_subset=True))
+        self.assertEqual(gate_verdicts({"stage1": {}}), {})          # Stage 1 alone gates nothing
+        broken = json.loads(json.dumps(results))                     # a dirty tree, a drifting counter, a bad proof
+        broken["gates"]["original_after"] = dict(integrity, binary_sha256="c" * 64)
+        broken["gates"]["drift"]["B/201"]["differing_counters"] = ["conflicts"]
+        broken["gates"]["drat"]["201"]["passed"] = False
+        broken["stage1_probe"]["B"]["agree"] = False
+        self.assertEqual(set(k for k, v in gate_verdicts(broken).items() if not v),
+                         {"original_unchanged", "stage1_python_equals_probe", "zero_drift", "drat_subset"})
+
+    def test_failed_gate_exits_non_zero(self):
+        disagreeing = {"none": dict(probe_fixed=1, python_fixed=2, agree=False, no_search=True,
+                                    states={}, targets_agree=False)}
+        with TemporaryDirectory() as tmp, mock.patch("scripts.check_level0.stage1_probe",
+                                                     return_value=disagreeing):
+            out = Path(tmp) / "run"
+            with redirect_stdout(io.StringIO()) as text, redirect_stderr(io.StringIO()) as err:
+                # Any existing path makes main cross-check Stage 1; the probe itself is mocked out.
+                self.assertEqual(main([str(out), "--variants", "none", "--kissat-probe", __file__]), 1)
+            self.assertIn("Gates failed: stage1_python_equals_probe", text.getvalue())
+            self.assertIn("level-0 tool gates failed", err.getvalue())
+            self.assertIn("probe `" + " ".join(STAGE1_OPTIONS) + "` on every variant: NO",
+                          (out / "report.md").read_text())
+
+    @unittest.skipUnless(HAVE_PROBE, "needs make build-kissat-probe")
+    def test_drat_gate_is_skipped_without_its_variant(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            self.assertNotIn(DRAT_VARIANT, ["none"])
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main([str(out), "--stages", "2", "--variants", "none",
+                                       "--kissat-probe", KISSAT_PROBE, "--kissat", KISSAT]), 0)
+            manifest = json.loads((out / "manifest.json").read_text())
+            results = json.loads((out / "results.json").read_text())
+            self.assertFalse(manifest["drat"]["ran"])
+            self.assertNotIn("drat", results["gates"])
+            self.assertIn("| `none` | yes |", (out / "report.md").read_text())
 
 
 if __name__ == "__main__":

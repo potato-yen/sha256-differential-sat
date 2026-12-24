@@ -29,7 +29,7 @@ The repository contains:
 .
 ├── include/sha256.h        Public API of the SHA-256 reference library
 ├── src/sha256.c            Compression function, message schedule, traces, full hash
-├── sha256-example.c        Usage example (full hash and 18-step compression)
+├── examples/               Usage example (sha256-example.c: full hash and 18-step compression)
 ├── encoder/                Collision CNF generation and Group C random controls
 ├── scripts/                Experiment runners, report generators and offline analyses
 ├── tests/                  C unit tests, literature checks, CNF and experiment tests
@@ -75,7 +75,7 @@ assume `KISSAT=build/kissat-4.0.4/build/kissat`.
 
 ```sh
 make          # Build library, example, and test binaries
-make example  # Build and run sha256-example.c (full hash and 18-step compression)
+make example  # Build and run examples/sha256-example.c (full hash and 18-step compression)
 make test     # Run C, hashlib, CNF and experiment analysis tests (no solver)
 make test-c   # Run C tests only
 make test-cnf-kissat KISSAT=build/kissat-4.0.4/build/kissat  # Solver checks

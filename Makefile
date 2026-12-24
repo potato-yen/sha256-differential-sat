@@ -41,8 +41,8 @@ CNF_TRACE_DRIVER = $(BUILD_DIR)/cnf_trace_driver
 PROGRAMS     = $(EXAMPLE) $(C_TESTS) $(HASH_DRIVER) $(CNF_TRACE_DRIVER)
 OBJS         = $(LIB_OBJS) $(PROGRAMS:=.o)
 
-# Locate .c sources across root, src/, and tests/ (basenames must be unique).
-vpath %.c src tests
+# Locate .c sources across src/, tests/, and examples/ (basenames must be unique).
+vpath %.c src tests examples
 
 .DELETE_ON_ERROR:
 .PHONY: all example test test-c $(RUN_C_TESTS) test-hashlib test-cnf test-cnf-kissat test-experiment-analysis clean help

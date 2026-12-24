@@ -25,7 +25,7 @@ from threading import Event
 from time import monotonic
 
 from scripts.followup import (
-    DEFAULT_SEEDS, PLANS, cnf_filename, format_deviations, ordered_atoms, pair_evidence,
+    ALL_PLANS, DEFAULT_SEEDS, V2_FIELDS, cnf_filename, format_deviations, ordered_atoms, pair_evidence,
     parse_variant, table1, validate_variants, verify_variant_batch, violated_atoms,
     write_variant_batch,
 )
@@ -119,14 +119,35 @@ def run_job(job, order, variant, seed, args, ctx, stop):
     save_json(job / "result.json", row)
 
 
+def v2_manifest_fields(plan, variants):
+    """The pre-specified Round 2 families restricted to the variants in this batch."""
+    present = set(variants)
+    fields = {}
+    for field in V2_FIELDS:
+        if field not in plan:
+            continue
+        value = plan[field]
+        if field.endswith("_contrasts") and field != "interaction_contrasts":
+            value = [list(row) for row in value if set(row[1:]) <= present]
+        elif field == "interaction_contrasts":
+            value = [[name, list(first), list(second)] for name, first, second in value
+                     if set(first) | set(second) <= present]
+        elif field == "aliases":
+            value = {k: v for k, v in value.items() if k in present}
+        elif isinstance(value, tuple):
+            value = list(value)
+        fields[field] = value
+    return fields
+
+
 def run_batch(args):
-    plan = PLANS[args.plan]
+    plan = ALL_PLANS[args.plan]
     variants = list(args.variants or plan["variants"])
     validate_variants(variants)
-    seeds = list(args.seeds or DEFAULT_SEEDS)
+    seeds = list(args.seeds or plan.get("default_seeds", DEFAULT_SEEDS))
     overlap = sorted(set(seeds).intersection(plan["disjoint_from"]))
     if overlap:
-        raise ValueError(f"plan {args.plan} needs seeds unused by the formal batch; overlap {overlap[:5]}")
+        raise ValueError(f"plan {args.plan} needs seeds unused by earlier batches; overlap {overlap[:5]}")
 
     memory_limit_bytes, enforced, solver_prefix = resolve_memory_limit(args.memory_limit_bytes)
     version = subprocess.check_output([*solver_prefix, args.kissat, "--version"], text=True).strip()
@@ -144,7 +165,7 @@ def run_batch(args):
     manifest = dict(
         phase="followup",
         plan=args.plan,
-        source="docs/followups/round1/FOLLOWUP_DESIGN.md",
+        source=plan.get("source", "docs/followups/round1/FOLLOWUP_DESIGN.md"),
         variants={name: ordered_atoms(parse_variant(name)) for name in variants},
         contrasts=[list(pair) for pair in plan["contrasts"] if set(pair) <= set(variants)],
         rule_variants=[name for name in plan["rule_variants"] if name in variants],
@@ -169,6 +190,9 @@ def run_batch(args):
         nclauses=nclauses,
         cnf_generation_seconds=generated_seconds,
     )
+    if "primary_contrasts" in plan:
+        # Round 2 plans only, so Round 1 manifests keep their exact keys.
+        manifest.update(v2_manifest_fields(plan, variants), python_version=platform.python_version())
     manifest_path = args.output / "manifest.json"
     if manifest_path.exists():
         stored = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -229,11 +253,12 @@ def run_batch(args):
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new or resumed batch directory")
-    parser.add_argument("--plan", choices=sorted(PLANS), required=True)
+    parser.add_argument("--plan", choices=sorted(ALL_PLANS), required=True)
     parser.add_argument("--variants", nargs="+",
                         help="override the plan's variant list (see scripts/followup.py for the grammar)")
     parser.add_argument("--seeds", nargs="+", type=int,
-                        help=f"shared solver seeds (default {DEFAULT_SEEDS[0]}..{DEFAULT_SEEDS[-1]})")
+                        help=f"shared solver seeds (default: the plan's seeds, {DEFAULT_SEEDS[0]}.."
+                             f"{DEFAULT_SEEDS[-1]} for Round 1 plans)")
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--jobs", "--workers", dest="jobs", type=int, default=1)
     parser.add_argument("--schedule-seed", type=int, default=0)

@@ -129,6 +129,88 @@ PLANS["c-random"] = dict(
 )
 
 
+# Round 2 (docs/followups/round2/FOLLOWUP_V2_PLAN.md). Kept apart from PLANS, which
+# the Round 1 dashboard data and archives enumerate. Pre-specified families are
+# lists of (id, before, after); interaction_contrasts are (id, (before, after),
+# (before, after)) and test the first change minus the second.
+FOLLOWUP_V2_SEEDS = tuple(range(301, 401))
+PRIOR_SEEDS = tuple(range(101, 301))  # formal 101-200 and Round 1 201-300
+BRIDGE_SEEDS = tuple(range(101, 201))
+P2_SOURCE = "docs/followups/round2/FOLLOWUP_P2_ABLATION.md"
+P1_SOURCE = "docs/followups/round2/FOLLOWUP_P1_CADICAL.md"
+BC_REST = "B+Cs4+Cs5+Cs6+Cs7+Cs8"  # B+C without Cs9 and Cs10
+AC_REST = "A+Cs4+Cs6+Cs7+Cs8+Cs9+Cs10"  # A+C without Cs5
+# Binary path events, each "verified on-time success and ..." over all seeds.
+PATH_EVENTS = {
+    "table1_full": "full Table 1 conformity",
+    "no_e4_slash": "no Δe4 diagonal deviation (Δe4, Δf5, Δg6, Δh7)",
+    "w457_zero": "no ΔW4, ΔW5 or ΔW7 deviation",
+}
+
+
+def _v2_plan(**plan):
+    families = ("replication_contrasts", "primary_contrasts", "secondary_contrasts", "path_contrasts")
+    pairs = []
+    for field in families:
+        pairs += [(before, after) for _, before, after in plan.get(field, ())]
+    for _, *changes in plan.get("interaction_contrasts", ()):
+        pairs += changes
+    plan["contrasts"] = tuple(dict.fromkeys(pairs))
+    plan.setdefault("rule_variants", ())
+    return plan
+
+
+V2_PLANS = {
+    # P2-a: is Cs9+Cs10 needed for the B+C speed-up, and what do the other 30 C conditions add?
+    "ablation-bc": _v2_plan(
+        variants=("B", "B+Cs9+Cs10", "B+C", BC_REST, "B+Cs9", "B+Cs10", f"{BC_REST}+Cs10", f"{BC_REST}+Cs9"),
+        aliases={BC_REST: "B+C\\Cs9+Cs10", f"{BC_REST}+Cs10": "B+C\\Cs9", f"{BC_REST}+Cs9": "B+C\\Cs10"},
+        replication_contrasts=(("r1", "B", "B+C"), ("r2", "B", "B+Cs9+Cs10")),
+        replication_metric="par2",
+        replication_gate=True,
+        primary_contrasts=(("c1", "B", BC_REST), ("c2", BC_REST, "B+C"), ("c3", "B+Cs9+Cs10", "B+C")),
+        path_contrasts=(("p1", "B", BC_REST),),
+        path_events=("w457_zero",),
+        secondary_contrasts=(("s1", "B", "B+Cs9"), ("s2", "B", "B+Cs10"),
+                             ("s3", f"{BC_REST}+Cs10", "B+C"), ("s4", f"{BC_REST}+Cs9", "B+C")),
+        interaction_contrasts=(("c2−r2", (BC_REST, "B+C"), ("B", "B+Cs9+Cs10")),),
+        disjoint_from=PRIOR_SEEDS,
+        default_seeds=FOLLOWUP_V2_SEEDS,
+        source=P2_SOURCE,
+    ),
+    # P2-b: is Cs5 needed for the A+C path convergence (no Δe4 diagonal)?
+    "ablation-ac": _v2_plan(
+        variants=("A", "A+Cs5", "A+C", AC_REST),
+        aliases={AC_REST: "A+C\\Cs5"},
+        replication_contrasts=(("r1", "A", "A+C"), ("r2", "A", "A+Cs5")),
+        replication_metric="path",
+        replication_gate=False,
+        primary_family="eff",  # the path families are this batch's main confirmatory focus
+        primary_contrasts=(("a1", "A", AC_REST), ("a2", AC_REST, "A+C"), ("a3", "A+Cs5", "A+C")),
+        path_contrasts=(("a1", "A", AC_REST), ("a2", AC_REST, "A+C"), ("a3", "A+Cs5", "A+C")),
+        path_events=("table1_full", "no_e4_slash"),
+        rule_variants=("A", AC_REST),
+        disjoint_from=PRIOR_SEEDS,
+        default_seeds=FOLLOWUP_V2_SEEDS,
+        source=P2_SOURCE,
+    ),
+    # P1 (decision D2): the Kissat bridge batch on the CaDiCaL formal seeds 101-200.
+    # Within one solver B -> B+Cs9+Cs10 is M5 (FOLLOWUP_P1_CADICAL.md Family P1-B);
+    # M6 is the cross-solver effect difference, which summarize_cadical.py tests.
+    "kissat-bridge": _v2_plan(
+        variants=("B", "B+Cs9+Cs10"),
+        primary_contrasts=(("m5", "B", "B+Cs9+Cs10"),),
+        disjoint_from=(),
+        default_seeds=BRIDGE_SEEDS,
+        source=P1_SOURCE,
+    ),
+}
+ALL_PLANS = {**PLANS, **V2_PLANS}
+V2_FIELDS = ("aliases", "replication_contrasts", "replication_metric", "replication_gate",
+             "primary_family", "primary_contrasts", "secondary_contrasts", "interaction_contrasts",
+             "path_contrasts", "path_events")
+
+
 def parse_variant(name):
     """Return the frozenset of atoms selected by a variant name."""
     if not isinstance(name, str) or not name:

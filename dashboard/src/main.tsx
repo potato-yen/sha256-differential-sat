@@ -13,6 +13,7 @@ import {
   Layers,
   ExternalLink,
   FlaskConical,
+  ArrowLeftRight,
 } from "lucide-react";
 import {
   Context,
@@ -32,6 +33,12 @@ import {
   followupUrl,
   type FollowupRoute,
 } from "./followups";
+import {
+  CrossSolver,
+  crossSolverRoute,
+  crossSolverUrl,
+  type CrossSolverRoute,
+} from "./cross_solver";
 import "./style.css";
 
 const pages = [
@@ -42,6 +49,7 @@ const pages = [
   ["solver", "Solver Behavior", "求解器行為", Activity, Solver],
   ["data", "Data Explorer", "資料探索", Database, DataExplorer],
 ] as const;
+
 function route(hash = location.hash): Route {
   const [id, query] = hash.slice(1).split("?"),
     p = new URLSearchParams(query);
@@ -61,31 +69,49 @@ function route(hash = location.hash): Route {
         : start,
   };
 }
+
+function followupScrollKey(followup: FollowupRoute) {
+  if (followup.view === "batch") return followup.plan;
+  if (followup.view === "ablation") return "ablation-" + followup.sub;
+  return followup.view;
+}
+
 function App() {
   const [locationState, setLocation] = useState(() => {
       const followup = followupRoute(location.hash);
-      return { research: followup ? route("") : route(), followup };
+      const cross = crossSolverRoute(location.hash);
+      return {
+        research: followup || cross ? route("") : route(),
+        followup,
+        cross,
+      };
     }),
     [zh, lang] = useState(localStorage.lang === "zh"),
     [theme, change] = useState(
       localStorage.theme === "light" ? "light" : "dark",
     ),
     [open, show] = useState(false);
-  const { research: r, followup } = locationState;
+  const { research: r, followup, cross } = locationState;
   const t = (a: string, b: string) => (zh ? b : a);
   document.documentElement.dataset.theme = theme;
   document.documentElement.lang = zh ? "zh-Hant" : "en";
   useEffect(() => {
     const update = () => {
-      const followup = followupRoute(location.hash);
-      if (followup) {
-        const hash = followupUrl(followup);
+      const nextFollowup = followupRoute(location.hash);
+      const nextCross = crossSolverRoute(location.hash);
+      if (nextFollowup) {
+        const hash = followupUrl(nextFollowup);
+        if (location.hash !== hash)
+          history.replaceState(history.state, "", hash);
+      } else if (nextCross) {
+        const hash = crossSolverUrl(nextCross);
         if (location.hash !== hash)
           history.replaceState(history.state, "", hash);
       }
       setLocation((previous) => ({
-        research: followup ? previous.research : route(),
-        followup,
+        research: nextFollowup || nextCross ? previous.research : route(),
+        followup: nextFollowup,
+        cross: nextCross,
       }));
       show(false);
     };
@@ -110,16 +136,49 @@ function App() {
     location.hash = url(v);
   };
   const [id, en, cn, , Page] = pages.find((p) => p[0] === r.page) || pages[0];
-  const label = followup ? t("Follow-up Trials", "附加探索實驗") : t(en, cn);
-  const navigate = (next: FollowupRoute) => {
+  const label = cross
+    ? t("Cross-Solver Analysis", "跨求解器分析")
+    : followup
+      ? t("Follow-up Studies", "補充延伸研究")
+      : t(en, cn);
+  const navigateFollowup = (next: FollowupRoute) => {
     location.hash = followupUrl(next);
+  };
+  const navigateCross = (next: CrossSolverRoute) => {
+    location.hash = crossSolverUrl(next);
   };
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [
     id,
-    followup ? (followup.view === "batch" ? followup.plan : "overview") : "",
+    cross ? "cross-" + cross.phase : "",
+    followup ? followupScrollKey(followup) : "",
   ]);
+
+  const headerBadge = cross
+    ? t(
+        `Round 2 · P1 · ${cross.phase === "pilot" ? "Pilot (1–5)" : "Formal (101–200)"}`,
+        `第二輪 · P1 · ${cross.phase === "pilot" ? "Pilot（1–5）" : "Formal（101–200）"}`,
+      )
+    : followup
+      ? followup.view === "ablation"
+        ? t(
+            "Round 2 · P2 Pre-specified · seeds 301–400",
+            "第二輪 · P2 預先指定 · seeds 301–400",
+          )
+        : followup.view === "propagation"
+          ? t("Round 2 · P3 Mechanism Probe", "第二輪 · P3 機制探針")
+          : followup.view === "batch"
+            ? t(
+                "Round 1 · Exploratory · seeds 201–300",
+                "第一輪 · 探索實驗 · seeds 201–300",
+              )
+            : t(
+                "Round 1 (201–300) · Round 2 (P2–P3)",
+                "第一輪（201–300）· 第二輪（P2–P3）",
+              )
+      : null;
+
   return (
     <Context.Provider value={{ ...r, t, go, theme }}>
       <aside className={open ? "open" : ""}>
@@ -130,25 +189,38 @@ function App() {
           </div>
         </div>
         <nav>
-          <small>{t("RESEARCH", "研究分析")}</small>
+          <small>{t("CORE EXPERIMENT", "核心實驗")}</small>
           {pages.map(([key, a, b, Icon]) => (
             <a
               key={key}
               href={url({ page: key })}
-              aria-current={!followup && id === key ? "page" : undefined}
+              aria-current={
+                !followup && !cross && id === key ? "page" : undefined
+              }
               onClick={() => show(false)}
             >
               <Icon size={18} />
               {t(a, b)}
             </a>
           ))}
+          <small className="nav-section">
+            {t("EXTENDED STUDIES", "延伸研究")}
+          </small>
+          <a
+            href={crossSolverUrl({ phase: "formal" })}
+            aria-current={cross ? "page" : undefined}
+            onClick={() => show(false)}
+          >
+            <ArrowLeftRight size={18} />
+            {t("Cross-Solver Analysis", "跨求解器分析")}
+          </a>
           <a
             href={followupUrl({ view: "overview" })}
             aria-current={followup ? "page" : undefined}
             onClick={() => show(false)}
           >
             <FlaskConical size={18} />
-            {t("Exploratory", "附加探索")}
+            {t("Follow-up Studies", "補充延伸研究")}
           </a>
         </nav>
         <footer>
@@ -167,10 +239,8 @@ function App() {
             <Menu />
           </button>
           <span className="crumb">Differential SAT　/　{label}</span>
-          {followup ? (
-            <span className="followup-header">
-              {t("Exploratory · seeds 201–300", "附加探索 · seeds 201–300")}
-            </span>
+          {headerBadge ? (
+            <span className="followup-header">{headerBadge}</span>
           ) : (
             <div className="switch">
               {["formal", "pilot"].map((p) => (
@@ -204,10 +274,12 @@ function App() {
             GitHub <ExternalLink size={14} />
           </a>
         </header>
-        <article className={followup ? "followups" : undefined}>
+        <article className={followup || cross ? "followups" : undefined}>
           <h1>{label}</h1>
-          {followup ? (
-            <Followups route={followup} navigate={navigate} />
+          {cross ? (
+            <CrossSolver route={cross} navigate={navigateCross} />
+          ) : followup ? (
+            <Followups route={followup} navigate={navigateFollowup} />
           ) : (
             <Load<Summary> paths={[r.phase + "/summary"]}>
               {(s) => <Page key={r.phase} s={s} />}

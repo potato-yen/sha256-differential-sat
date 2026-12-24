@@ -407,6 +407,25 @@ export function Factorial({ s }: { s: Summary }) {
                 flip(from, factor)
               }
             />
+            <Panel
+              title={t("Related extended studies", "相關延伸研究")}
+              note={t(
+                "Compare these Kissat 2³ factorial effects against CaDiCaL 2.2.1 (Family P1-D) or inspect pre-specified Group C ablations.",
+                "將本頁 Kissat 2³ 因子效應與 CaDiCaL 2.2.1 並列比較（Family P1-D），或檢視預先指定 C 組消融實驗。",
+              )}
+            >
+              <div className="tools">
+                <a href="#cross-solver">
+                  {t(
+                    "Cross-Solver Factorial & Interactions (P1-D) →",
+                    "跨求解器因子效應與交互作用（P1-D）→",
+                  )}
+                </a>
+                <a href="#followups?plan=ablation">
+                  {t("Constraint Ablation (P2) →", "約束消融分析（P2）→")}
+                </a>
+              </div>
+            </Panel>
           </>
         )}
       </Load>

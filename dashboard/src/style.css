@@ -638,3 +638,202 @@ aside {
 .scroll-hint::before {
   content: "↔ ";
 }
+
+/* Round 2 & Extended Studies */
+nav small.nav-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.followup-tabs {
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+.followup-tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.tab-tier {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  margin-right: 4px;
+}
+.tab-tier-r2 {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.round2-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+.study-lead {
+  max-width: 72ch;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 500 11px/1.4 var(--mono);
+  white-space: nowrap;
+}
+.badge-ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+.badge-err {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+}
+.badge-accent {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.badge-warn {
+  color: var(--c111);
+  background: color-mix(in srgb, var(--c111) 18%, transparent);
+}
+.badge-muted {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
+}
+.badge-repr {
+  color: var(--c100);
+  background: color-mix(in srgb, var(--c100) 15%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--c100) 55%, transparent);
+}
+.badge-repr-ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ok) 65%, transparent);
+}
+.callout {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border-left: 3px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.callout strong {
+  font-size: 13px;
+  color: var(--text);
+}
+.callout-warn {
+  border-left-color: var(--c111);
+  background: color-mix(in srgb, var(--c111) 10%, transparent);
+}
+.callout-ok {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+}
+.callout-muted {
+  border-left-color: var(--muted);
+}
+.details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+}
+.sub-mono {
+  font: 11px var(--mono);
+  color: var(--muted);
+  margin-top: 2px;
+}
+.sub-text {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: normal;
+  max-width: 28ch;
+  margin-top: 2px;
+}
+.inline-muted {
+  display: inline;
+  font-size: 11px;
+  color: var(--muted);
+}
+.meta-line {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wrap-cell {
+  white-space: normal;
+  min-width: 220px;
+  max-width: 340px;
+  text-align: left;
+  font-family: system-ui, "Noto Sans TC", sans-serif;
+  font-size: 12px;
+  color: var(--muted);
+}
+.row-highlight {
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+.gate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.gate-card {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 45%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.entry-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.entry-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--canvas) 35%, var(--surface));
+  color: var(--text);
+}
+.entry-link:hover {
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.entry-link strong {
+  color: var(--accent);
+  font-size: 13px;
+}
+@media (max-width: 1150px) {
+  .round2-cards {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .gate-grid,
+  .entry-links {
+    grid-template-columns: 1fr;
+  }
+}

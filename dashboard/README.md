@@ -8,15 +8,16 @@ python3 -m scripts.prepare_dashboard_data
 python3 -m unittest discover -s tests -p test_dashboard_data.py
 ```
 
-The generator reads the published Pilot, Formal and four follow-up batches
-under `docs/experiments`. It checks their Markdown reports byte-for-byte.
-For Pilot and Formal, it verifies coverage by phase, configuration, seed
-and attempt, then checks every archived pair against the C reference.
-For follow-ups, it checks the archived verification flags, source hashes,
-trial coverage and report consistency. Generation runs offline with no
-solver. Regenerate the ignored `dashboard/public/data` directory before using
-the dashboard. Validation of all batches finishes before any files are
-written.
+The generator reads the published Pilot, Formal, four Round 1 follow-up batches
+and all Round 2 batches (P1–P3) under `docs/experiments`. It checks their
+Markdown reports against the archived files (normalizing only the Python report
+version line on Round 2). For Pilot and Formal, it verifies coverage by phase,
+configuration, seed and attempt, then checks every archived pair against the C
+reference. For Round 1 and Round 2, it checks the archived verification flags,
+source hashes, trial coverage, P3 tool gates and report consistency. Generation
+runs offline with no solver. Regenerate the ignored `dashboard/public/data`
+directory before using the dashboard. Validation of all batches finishes before
+any files are written.
 
 ## File layout
 
@@ -54,18 +55,50 @@ written.
   seeds. Cell match fractions, Hamming weight counts and Table 1 histograms
   weight each successful record equally, including repeated pairs.
 
-## Follow-up Trials
+## Follow-up Studies (Round 1 & Round 2)
 
-The Exploratory navigation item opens the Follow-up Trials Overview at
-`#followups`, showing aggregate totals across the four batches (7,100 runs)
-and cards linking to W5 Holdout, B Decomposition, C Context and C Random.
-Repeated variants and seeds in different batches count as separate trials.
-Missing or invalid `plan` or `bg` parameters default to `#followups`. For a
-direct link to a batch or background, use `#followups?plan=w5-holdout` or
-`#followups?plan=c-context&bg=A%2BB`. Overview requests only
-`followups/index.json`; each batch view requests the index and selected batch
-on entry.
-[Follow-up archives](../docs/experiments/followups)
+The sidebar separates **Core Experiment** (the six Formal/Pilot pages) from
+**Extended Studies**: **Cross-Solver Analysis** (`#cross-solver`, Round 2 P1)
+and **Follow-up Studies** (`#followups`, Round 1 Exploratory Trials + Round 2
+Constraint Ablation P2 and Propagation Mechanism P3).
+
+### Round 1 · Exploratory Trials
+
+`#followups` opens the Follow-up Studies Overview, showing Round 2 study cards
+separately above the Round 1 aggregate totals across the four exploratory
+batches (7,100 runs) and cards linking to W5 Holdout, B Decomposition, C Context
+and C Random. Repeated variants and seeds in different batches count as separate
+trials. Missing or invalid `plan`, `bg` or `sub` parameters default to
+`#followups`. For a direct link to a batch or background, use
+`#followups?plan=w5-holdout` or `#followups?plan=c-context&bg=A%2BB`. Overview
+requests only `followups/index.json` and `round2/index.json`; each Round 1 batch
+view requests `followups/index.json` and the selected batch on entry.
+[Follow-up Round 1 archives](../docs/experiments/followups)
+
+### Round 2 · Cross-Solver, Ablations & Propagation Mechanism
+
+All Round 2 statistics are generated offline via `scripts/prepare_followup_v2_data.py`
+directly from `scripts/stats_v2.py`, `scripts/summarize_cadical.py`,
+`scripts/summarize_followup.py` and `scripts/check_level0.py`, and written under
+`dashboard/public/data/round2/` without exposing raw `m1_hex`/`m2_hex` pairs:
+
+- `round2/index.json`: summary counts for the Follow-up Studies overview.
+- `round2/cross_solver.json` (`#cross-solver`, `#cross-solver?phase=pilot`):
+  CaDiCaL 2.2.1 Formal (9 variants × 100 seeds) and Pilot (9 × 5, strictly
+  separated), Kissat Formal (8 × 100) and Kissat Bridge (2 × 100), Family
+  P1-A/A′/B/C/D statistics (Welch permutation, Holm-adjusted p-values, RMST and
+  scale-free ratio sensitivity), and Decision D5 trajectory diagnostics.
+- `round2/ablation.json` (`#followups?plan=ablation`, `&sub=bc|ac`):
+  Pre-specified B-background (`ablation-bc`, 800 runs) and A-background
+  (`ablation-ac`, 400 runs) ablations on seeds 301–400, preserving full variant
+  names alongside readable aliases, Holm-adjusted primary/replication/secondary
+  families, McNemar path tests and W5 rule replication.
+- `round2/propagation.json` (`#followups?plan=propagation`):
+  Three-stage level-0 propagation probe (Stage 1 Pure BCP, Stage 2 initial
+  preprocessing + 6 sub-switch/effort configs including non-default
+  `sweepcomplete`, Stage 3 20-seed search events deduplicated across shared
+  M1/M2 equivalence representatives, and all 4 tool validation gates).
+[Follow-up Round 2 archives](../docs/experiments/followups-v2)
 
 - `followups/index.json` contains the total trial, result status and contrast
   counts, common manifest settings, bootstrap parameters, the Table 2 step

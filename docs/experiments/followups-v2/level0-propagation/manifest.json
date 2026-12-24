@@ -1,0 +1,157 @@
+{
+  "phase": "level0",
+  "stages": [
+    1,
+    2,
+    3
+  ],
+  "source": "docs/followups/round2/FOLLOWUP_P3_LEVEL0_PROPAGATION.md",
+  "variants": [
+    "none",
+    "B+Cs9+Cs10",
+    "B",
+    "B+Cs9",
+    "B+Cs10",
+    "B+W9+W10",
+    "A+B",
+    "B+Cs4+Cs5+Cs6+Cs7+Cs8",
+    "B+C"
+  ],
+  "targets": {
+    "M1.e8[31]": 6140,
+    "M2.e8[31]": 17400,
+    "M1.e9[31]": 6709,
+    "M2.e9[31]": 17969,
+    "M1.e4[31]": 3864,
+    "M2.e4[31]": 15124,
+    "M1.e6[9]": 4958,
+    "M2.e6[9]": 16218,
+    "M1.e6[18]": 4976,
+    "M2.e6[18]": 16236,
+    "M1.e6[29]": 4998,
+    "M2.e6[29]": 16258,
+    "M1.e6[31]": 5002,
+    "M2.e6[31]": 16262
+  },
+  "mapping_sha256": "860f52d67bae69b890df8859cd276bb9ed7d4df5e85ae179feacf81b48521e29",
+  "base_body_sha256": "9c16535f513583622b6f89c11c8ac01dbf9cf2a62ace78fb5b31ff44f51edeb2",
+  "cnf_sha256": {
+    "none": "8527d721328ebe801b935957df7ba066c743ae19ca461c99a8fb90465142b261",
+    "B+Cs9+Cs10": "763b0e50ca4392e299a39bac04d00340cdc8155270d2b9ccc1fb5d76085313a5",
+    "B": "fc1bc5876f3fd79ef0e81708f1840891cd0016de081a7859a5d326994daadcab",
+    "B+Cs9": "420d0d5283691a1356b005ec5964f1738cf688c2c8136aae2a3deec84734ea66",
+    "B+Cs10": "b4e7d2af63961ade41261ba78f2b431ce97e48fd3a92f3ff15b1e1e8e980f511",
+    "B+W9+W10": "d45011addec3eb2e5e03fd58cede9f438ece9a8b6e6e81fd991be36531900960",
+    "A+B": "83e5185ba5f5919cb502d7ca3d1830d44f1f8c17a50f47630abd92ef853e9302",
+    "B+Cs4+Cs5+Cs6+Cs7+Cs8": "132d6215a62693e445fba76f94b8ddadbd4b928b1bb0fe92d96db20b936542c5",
+    "B+C": "4f797edf37ef9cba0e438562d110d3acc0fe31b7951e2522b88a1018330b3d51"
+  },
+  "nvars": 23033,
+  "nclauses": {
+    "none": 149402,
+    "B+Cs9+Cs10": 151710,
+    "B": 151706,
+    "B+Cs9": 151708,
+    "B+Cs10": 151708,
+    "B+W9+W10": 151834,
+    "A+B": 152858,
+    "B+Cs4+Cs5+Cs6+Cs7+Cs8": 151816,
+    "B+C": 151820
+  },
+  "python_version": "3.14.4",
+  "kissat_commit": "8af8e56f174b778aef3aa45af9f739b2a5f492c2",
+  "probe_patch_sha256": "daec098feceb9413cafcf8dc71248b93c1cfe15ed3a9aa33f36680e97562060a",
+  "probe_sha256": "45e49708fbcfe8d6c20dba99160b5896c6665243df1bdbfdf465fb724855b5f5",
+  "kissat_sha256": "a90e184824e6805bd99e0e22df96648002b3f22b0d69c97ff2dbf26990c1ac63",
+  "stage1_options": [
+    "--preprocess=0",
+    "--lucky=0",
+    "--decisions=0"
+  ],
+  "stage2_options": [
+    "--lucky=0",
+    "--decisions=0",
+    "--preprocess=1",
+    "--probe=1",
+    "--preprocessprobe=1"
+  ],
+  "stage2_configurations": {
+    "substitute-only": [
+      "--preprocesscongruence=0",
+      "--preprocessbackbone=0",
+      "--preprocessweep=0",
+      "--preprocessfactor=0"
+    ],
+    "congruence-only": [
+      "--preprocesscongruence=1",
+      "--preprocessbackbone=0",
+      "--preprocessweep=0",
+      "--preprocessfactor=0"
+    ],
+    "backbone-only": [
+      "--preprocesscongruence=0",
+      "--preprocessbackbone=1",
+      "--preprocessweep=0",
+      "--preprocessfactor=0"
+    ],
+    "sweep-only": [
+      "--preprocesscongruence=0",
+      "--preprocessbackbone=0",
+      "--preprocessweep=1",
+      "--preprocessfactor=0"
+    ],
+    "default": [
+      "--preprocesscongruence=1",
+      "--preprocessbackbone=1",
+      "--preprocessweep=1",
+      "--preprocessfactor=1"
+    ],
+    "sweepcomplete": [
+      "--preprocesscongruence=1",
+      "--preprocessbackbone=1",
+      "--preprocessweep=1",
+      "--preprocessfactor=1",
+      "--sweepcomplete=1"
+    ]
+  },
+  "stage3_seeds": [
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207,
+    208,
+    209,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    219,
+    220
+  ],
+  "timeout_seconds": 300,
+  "drift_seeds": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "drat": {
+    "variant": "B",
+    "seeds": [
+      201,
+      202,
+      203
+    ],
+    "ran": true
+  },
+  "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43"
+}

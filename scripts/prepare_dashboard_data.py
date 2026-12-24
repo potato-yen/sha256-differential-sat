@@ -15,6 +15,7 @@ import subprocess
 
 from scripts import summarize_experiment as report
 from scripts.prepare_followup_data import prepare_followups
+from scripts.prepare_followup_v2_data import prepare_round2
 from scripts.run_experiment import atomic_write, verify_collision_pair
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -278,6 +279,11 @@ def main():
         files.update({f"{phase}/{name}": data for name, data in result.items()})
         print(f"{phase}: {len(batch[1])} runs, {len(batch[3])} verified collisions")
     files.update(prepare_followups(ROOT / "docs/experiments/followups"))
+    files.update(prepare_round2(
+        ROOT / "docs/experiments/followups-v2",
+        ROOT / "docs/experiments/formal",
+        ROOT / "docs/experiments/pilot",
+    ))
     for name, data in files.items():
         path = OUTPUT / (name + ".json")
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -449,6 +449,29 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
         />
       </div>
 
+      <div className="between">
+        <small>
+          {t("Cumulative curve subset:", "累積成功曲線顯示子集：")}
+        </small>
+        <div className="tools" role="group" aria-label={t("Curve subset", "曲線子集")}>
+          {(
+            [
+              ["all", t("All 8", "全部 8 組")],
+              ["fast", t("B-group (fast)", "含 B 組（快）")],
+              ["slow", t("No-B (slow)", "無 B 組（慢）")],
+            ] as const
+          ).map(([key, lbl]) => (
+            <button
+              key={key}
+              aria-pressed={curveFilter === key}
+              onClick={() => setCurveFilter(key)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid">
         <Chart
           title={t("Verified solving time distribution", "驗證成功求解時間分布")}
@@ -486,83 +509,59 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
             ],
           }}
         />
-        <div className="followup-group">
-          <div className="between">
-            <small>
-              {t("Survival / cumulative curve subset:", "累積成功曲線顯示子集：")}
-            </small>
-            <div className="tools" role="group" aria-label={t("Curve subset", "曲線子集")}>
-              {(
-                [
-                  ["all", t("All 8", "全部 8 組")],
-                  ["fast", t("B-group (fast)", "含 B 組（快）")],
-                  ["slow", t("No-B (slow)", "無 B 組（慢）")],
-                ] as const
-              ).map(([key, lbl]) => (
-                <button
-                  key={key}
-                  aria-pressed={curveFilter === key}
-                  onClick={() => setCurveFilter(key)}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-          <Chart
-            title={t(
-              "Cumulative success curves · Kissat (solid) vs CaDiCaL (dashed)",
-              "累積成功率曲線 · Kissat（實線）vs CaDiCaL（虛線）",
-            )}
-            note={t(
-              "Share of 100 seeds solved by elapsed time up to 300 s (log₁₀ time axis). Same colour per ABC mask.",
-              "300 秒時限內隨經過時間的累積解題比例（對數₁₀時間軸）。同 ABC 組態採相同顏色。",
-            )}
-            exportMeta={exportMeta("formal", "cumulative-success")}
-            min={460}
-            height={272}
-            option={{
-              grid: { top: 52, bottom: 54, left: 56, right: 20 },
-              legend: { type: "scroll" },
-              xAxis: { ...axis("s", true), min: Math.max(0.3, minTime * 0.8), max: 300 },
-              yAxis: { ...axis("%"), min: 0, max: 100 },
-              tooltip: { trigger: "axis" },
-              series: curveVariants.flatMap((name) => {
-                const k = formal.kissat[name];
-                const c = formal.cadical[name];
-                const col = color(k.mask!);
-                return [
-                  {
-                    name: `${name} (K)`,
-                    type: "line",
-                    step: "end",
-                    showSymbol: false,
-                    lineStyle: { color: col, width: 2, type: "solid" },
-                    itemStyle: { color: col },
-                    data: [
-                      [Math.max(0.3, minTime * 0.8), 0],
-                      ...k.cumulative.map(([x, y]) => [x, y * 100]),
-                      [300, k.success_rate * 100],
-                    ],
-                  },
-                  {
-                    name: `${name} (C)`,
-                    type: "line",
-                    step: "end",
-                    showSymbol: false,
-                    lineStyle: { color: col, width: 2, type: "dashed" },
-                    itemStyle: { color: col },
-                    data: [
-                      [Math.max(0.3, minTime * 0.8), 0],
-                      ...c.cumulative.map(([x, y]) => [x, y * 100]),
-                      [300, c.success_rate * 100],
-                    ],
-                  },
-                ];
-              }),
-            }}
-          />
-        </div>
+        <Chart
+          title={t(
+            "Cumulative success curves · Kissat (solid) vs CaDiCaL (dashed)",
+            "累積成功率曲線 · Kissat（實線）vs CaDiCaL（虛線）",
+          )}
+          note={t(
+            "Share of 100 seeds solved by elapsed time up to 300 s (log₁₀ time axis). Same colour per ABC mask.",
+            "300 秒時限內隨經過時間的累積解題比例（對數₁₀時間軸）。同 ABC 組態採相同顏色。",
+          )}
+          exportMeta={exportMeta("formal", "cumulative-success")}
+          min={460}
+          height={310}
+          option={{
+            grid: { top: 52, bottom: 54, left: 56, right: 20 },
+            legend: { type: "scroll" },
+            xAxis: { ...axis("s", true), min: Math.max(0.3, minTime * 0.8), max: 300 },
+            yAxis: { ...axis("%"), min: 0, max: 100 },
+            tooltip: { trigger: "axis" },
+            series: curveVariants.flatMap((name) => {
+              const k = formal.kissat[name];
+              const c = formal.cadical[name];
+              const col = color(k.mask!);
+              return [
+                {
+                  name: `${name} (K)`,
+                  type: "line",
+                  step: "end",
+                  showSymbol: false,
+                  lineStyle: { color: col, width: 2, type: "solid" },
+                  itemStyle: { color: col },
+                  data: [
+                    [Math.max(0.3, minTime * 0.8), 0],
+                    ...k.cumulative.map(([x, y]) => [x, y * 100]),
+                    [300, k.success_rate * 100],
+                  ],
+                },
+                {
+                  name: `${name} (C)`,
+                  type: "line",
+                  step: "end",
+                  showSymbol: false,
+                  lineStyle: { color: col, width: 2, type: "dashed" },
+                  itemStyle: { color: col },
+                  data: [
+                    [Math.max(0.3, minTime * 0.8), 0],
+                    ...c.cumulative.map(([x, y]) => [x, y * 100]),
+                    [300, c.success_rate * 100],
+                  ],
+                },
+              ];
+            }),
+          }}
+        />
       </div>
 
       <Panel

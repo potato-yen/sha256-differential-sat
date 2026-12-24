@@ -180,7 +180,7 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
       </Panel>
 
       <div className="grid">
-        <div className="followup-group">
+        <div className="chart-col">
           <div className="between">
             <small>{t("Variant chart metric:", "變體圖表指標：")}</small>
             <div className="tools" role="group" aria-label={t("Metric", "指標")}>
@@ -295,7 +295,7 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
           )}
         </div>
 
-        <div className="followup-group">
+        <div className="chart-col">
           <div className="between">
             <small>{t("Contrast scale:", "比較尺度：")}</small>
             <div className="tools" role="group" aria-label={t("Contrast scale", "比較尺度")}>

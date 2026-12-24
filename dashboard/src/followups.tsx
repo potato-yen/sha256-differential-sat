@@ -272,7 +272,7 @@ export function Followups({
               <>
                 <OverviewSummary index={index} r2={r2} />
                 <StudyOverviewCards index={index} r2={r2} />
-                <Sources />
+                <Sources includeRound2 />
               </>
             )
           }
@@ -628,7 +628,7 @@ function BatchSummary({
   );
 }
 
-function Sources() {
+function Sources({ includeRound2 = false }: { includeRound2?: boolean }) {
   const { t } = useApp();
   return (
     <Panel title={t("Sources", "資料來源")}>
@@ -640,6 +640,46 @@ function Sources() {
             </a>
           </li>
         ))}
+        {includeRound2 && (
+          <>
+            <li>
+              <a
+                href={
+                  sourceRoot + "experiments/followups-v2/ablation-bc/report.md"
+                }
+              >
+                {t("ablation-bc report (P2)", "ablation-bc 報表（P2）")}
+              </a>
+            </li>
+            <li>
+              <a
+                href={
+                  sourceRoot + "experiments/followups-v2/ablation-ac/report.md"
+                }
+              >
+                {t("ablation-ac report (P2)", "ablation-ac 報表（P2）")}
+              </a>
+            </li>
+            <li>
+              <a
+                href={
+                  sourceRoot +
+                  "experiments/followups-v2/level0-propagation/report.md"
+                }
+              >
+                {t(
+                  "Level-0 propagation report (P3)",
+                  "Level-0 傳播機制報表（P3）",
+                )}
+              </a>
+            </li>
+            <li>
+              <a href={sourceRoot + "followups/round2/README.md"}>
+                {t("Round 2 study plans (P1–P3)", "第二輪研究計畫（P1–P3）")}
+              </a>
+            </li>
+          </>
+        )}
         <li>
           <a
             href={

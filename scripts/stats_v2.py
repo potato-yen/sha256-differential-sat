@@ -214,7 +214,9 @@ def paired_studentized_bootstrap_pvalue(diffs, *, seed=DEFAULT_SEED, resamples=1
 
     Resamples are centred at the observed mean, t* = (mean* − mean) / (sd*/√n),
     and resamples with zero spread are skipped. Differences with zero spread
-    return pvalue=1.0 and degenerate=True.
+    return pvalue=1.0 and degenerate=True, and so does the case where every
+    resample had zero spread (effective_resamples = 0), which leaves the test
+    without a reference distribution.
     """
     n = len(diffs)
     if n == 0:
@@ -235,7 +237,7 @@ def paired_studentized_bootstrap_pvalue(diffs, *, seed=DEFAULT_SEED, resamples=1
         effective += 1
         hits += abs((sample_mean - center) / (sample_sd / sqrt(n))) >= abs(t_obs) - FLOAT_TOL
     return {"mean": center, "t_obs": t_obs, "pvalue": (1 + hits) / (1 + effective),
-            "degenerate": False, "effective_resamples": effective}
+            "degenerate": effective == 0, "effective_resamples": effective}
 
 
 def paired_sign_flip_pvalue(diffs, *, seed=DEFAULT_SEED, permutations=100000, label=""):
@@ -423,7 +425,15 @@ def studentized_permutation_pvalue(sample_a, sample_b, *, seed=DEFAULT_SEED, per
 
     Group labels are permuted over the pooled, sorted values, so the result
     does not depend on seed order. When the observed Welch denominator is 0
-    the result is degenerate with pvalue=1.0.
+    the result is degenerate with pvalue=1.0. As in
+    paired_studentized_bootstrap_pvalue, zero spread alone makes a sample
+    degenerate: that includes two constant samples at *different* values (for
+    example every run of one arm timing out at the same PAR2 and every run of
+    the other succeeding at one identical time), which report pvalue=1.0 and
+    degenerate=True although their means differ. A studentized statistic has no
+    scale there, so the difference is read from the point estimate and the CI,
+    and classify_effect's degenerate flag keeps it out of the confirmatory
+    claims.
     """
     if len(sample_a) < 2 or len(sample_b) < 2:
         raise ValueError("each sample needs at least two values")

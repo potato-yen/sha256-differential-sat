@@ -144,6 +144,21 @@ class DegenerateDataTest(unittest.TestCase):
         self.assertTrue(s.paired_relative_ci([0.0] * 5, [1.0] * 5)["degenerate"])
         self.assertTrue(s.independent_ratio_diff_ci([1.0], [0.0], [1.0], [1.0])["degenerate"])
 
+    def test_no_effective_resample_is_degenerate(self):
+        """Spread in the data but none in any resample leaves no reference distribution."""
+        result = s.paired_studentized_bootstrap_pvalue([0.0, 1.0], resamples=1)
+        self.assertEqual((result["effective_resamples"], result["pvalue"]), (0, 1.0))
+        self.assertTrue(result["degenerate"])
+        kept = s.paired_studentized_bootstrap_pvalue([0.0, 1.0], resamples=1, label="b")
+        self.assertEqual(kept["effective_resamples"], 1)
+        self.assertFalse(kept["degenerate"])
+
+    def test_constant_samples_at_different_values_are_degenerate(self):
+        """Documented limit: zero spread in both arms is degenerate even when the means differ."""
+        apart = s.studentized_permutation_pvalue([600.0] * 100, [300.0] * 100, permutations=10)
+        self.assertEqual((apart["diff"], apart["pvalue"], apart["degenerate"]), (300.0, 1.0, True))
+        self.assertIsNone(apart["t_obs"])
+
 
 class FactorialContrastTest(unittest.TestCase):
     """Item 6: per-seed contrasts average to summarize_experiment.factorial_effects."""

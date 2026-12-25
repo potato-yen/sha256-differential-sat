@@ -668,6 +668,7 @@ try {
     .waitFor();
   await r2.getByText(/Decision D5/).first().waitFor();
   await r2.getByText("783 / 900").waitFor();
+  await r2.getByText("200 / 200", { exact: true }).waitFor();
   assert(
     !r2Requests.some((req) => /\/data\/(pilot|formal|followups)\//.test(req)),
     "cross-solver should not fetch formal, pilot or round1 data",
@@ -689,6 +690,22 @@ try {
     assert(file.suggestedFilename().startsWith("round2-cross-solver-formal-"));
     assert(file.suggestedFilename().endsWith("." + format));
   }
+  const successRateExport = r2.getByLabel(
+    "Export Success rate & timeouts · Base 8",
+    { exact: true },
+  );
+  const srDownload = r2.waitForEvent("download");
+  await successRateExport.selectOption("json");
+  const srFile = await srDownload;
+  assert(srFile.suggestedFilename().startsWith("round2-cross-solver-formal-success-rate-"));
+  const srPayload = JSON.parse(await readFile(await srFile.path(), "utf8"));
+  assert.deepEqual(
+    srPayload.data.map((series) => series.data),
+    [
+      [92, 0, 100, 100, 100, 100, 100, 100],
+      [83, 0, 100, 100, 100, 100, 100, 100],
+    ],
+  );
   await r2.getByRole("button", { name: "Pilot (1–5)", exact: true }).click();
   await r2.waitForURL(/#cross-solver\?phase=pilot$/);
   await r2.getByText(/strictly separated from Formal/i).waitFor();
@@ -710,6 +727,7 @@ try {
   await r2.getByRole("button", { name: "A-background (ablation-ac)", exact: true }).click();
   await r2.waitForURL(/#followups\?plan=ablation&sub=ac$/);
   await r2.getByText(/4\.2 A-background Ablation/).waitFor();
+  await r2.getByText("400 / 400", { exact: true }).waitFor();
   await r2.getByText("+75.0 pp", { exact: true }).waitFor();
   await r2.getByText("A+C\\Cs5").first().waitFor();
 
@@ -720,6 +738,7 @@ try {
   await r2.getByText("4 / 4", { exact: true }).waitFor();
   await r2.getByText("Non-default diagnostic", { exact: true }).waitFor();
   await r2.getByText("repr 6140 → fixed true").first().waitFor();
+  assert.equal(await r2.getByText("(repr 0)").count(), 0);
   await r2.getByRole("button", { name: "M2.e8[31]", exact: true }).click();
   assert.deepEqual(
     r2Requests

@@ -108,13 +108,13 @@ export function CrossSolver({
 function CrossSolverFormal({ data }: { data: CrossSolverData }) {
   const { t } = useApp();
   const { formal, meta, variant_order_8: order8, variant_order_9: order9 } = data;
-  const [perfLog, setPerfLog] = useState(true);
+  const [perfLog, setPerfLog] = useState(false);
   const [perfMetric, setPerfMetric] = useState<"par2" | "rmst">("par2");
   const [factScale, setFactScale] = useState<"par2" | "capped" | "ratio">("par2");
   const [behaviorField, setBehaviorField] = useState<
     "conflicts" | "decisions" | "propagations"
   >("conflicts");
-  const [behaviorLog, setBehaviorLog] = useState(true);
+  const [behaviorLog, setBehaviorLog] = useState(false);
   const [curveFilter, setCurveFilter] = useState<"all" | "fast" | "slow">("all");
 
   const kissatColor = css("accent");
@@ -304,23 +304,23 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
       {/* 3.1 Performance Comparison */}
       <div className="section-head">
         <h2>{t("3.1 Performance Comparison (Base 8 Configurations)", "3.1 效能比較（基礎 8 組配置）")}</h2>
-        <div className="tools">
-          <div className="tools" role="group" aria-label={t("Cost metric", "成本尺度")}>
-            <button
-              aria-pressed={perfMetric === "par2"}
-              onClick={() => setPerfMetric("par2")}
-            >
-              {t("PAR2 (2T penalty)", "PAR2（2T 罰分）")}
-            </button>
-            <button
-              aria-pressed={perfMetric === "rmst"}
-              onClick={() => setPerfMetric("rmst")}
-            >
-              {t("RMST / Capped (300 s)", "RMST／截尾（300 s）")}
-            </button>
-          </div>
-          <Scale log={perfLog} set={setPerfLog} />
+      </div>
+      <div className="between">
+        <div className="tools" role="group" aria-label={t("Cost metric", "成本尺度")}>
+          <button
+            aria-pressed={perfMetric === "par2"}
+            onClick={() => setPerfMetric("par2")}
+          >
+            {t("PAR2 (2T penalty)", "PAR2（2T 罰分）")}
+          </button>
+          <button
+            aria-pressed={perfMetric === "rmst"}
+            onClick={() => setPerfMetric("rmst")}
+          >
+            {t("RMST / Capped (300 s)", "RMST／截尾（300 s）")}
+          </button>
         </div>
+        <Scale log={perfLog} set={setPerfLog} />
       </div>
 
       <div className="grid">
@@ -533,23 +533,35 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
             "Cumulative success curves · Kissat (solid) vs CaDiCaL (dashed)",
             "累積成功率曲線 · Kissat（實線）vs CaDiCaL（虛線）",
           )}
-          note={t(
-            "Share of 100 seeds solved by elapsed time up to 300 s (log₁₀ time axis). Same colour per ABC mask.",
-            "300 秒時限內隨經過時間的累積解題比例（對數₁₀時間軸）。同 ABC 組態採相同顏色。",
-          )}
+          note={
+            perfLog
+              ? t(
+                  "Share of 100 seeds solved by elapsed time up to 300 s (log₁₀ time axis). Same colour per ABC mask.",
+                  "300 秒時限內隨經過時間的累積解題比例（對數₁₀時間軸）。同 ABC 組態採相同顏色。",
+                )
+              : t(
+                  "Share of 100 seeds solved by elapsed time up to 300 s (linear time axis). Same colour per ABC mask.",
+                  "300 秒時限內隨經過時間的累積解題比例（線性時間軸）。同 ABC 組態採相同顏色。",
+                )
+          }
           exportMeta={exportMeta("formal", "cumulative-success")}
           min={460}
           height={310}
           option={{
             grid: { top: 52, bottom: 54, left: 56, right: 20 },
             legend: { type: "scroll" },
-            xAxis: { ...axis("s", true), min: minAxis, max: 300 },
+            xAxis: {
+              ...axis("s", perfLog),
+              min: perfLog ? minAxis : 0,
+              max: 300,
+            },
             yAxis: { ...axis("%"), min: 0, max: 100 },
             tooltip: { trigger: "axis" },
             series: curveVariants.flatMap((name) => {
               const k = formal.kissat[name];
               const c = formal.cadical[name];
               const col = color(k.mask!);
+              const startX = perfLog ? minAxis : 0;
               return [
                 {
                   name: `${name} (K)`,
@@ -559,7 +571,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   lineStyle: { color: col, width: 2, type: "solid" },
                   itemStyle: { color: col },
                   data: [
-                    [minAxis, 0],
+                    [startX, 0],
                     ...k.cumulative.map(([x, y]) => [x, y * 100]),
                     [300, k.success_rate * 100],
                   ],
@@ -572,7 +584,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   lineStyle: { color: col, width: 2, type: "dashed" },
                   itemStyle: { color: col },
                   data: [
-                    [minAxis, 0],
+                    [startX, 0],
                     ...c.cumulative.map(([x, y]) => [x, y * 100]),
                     [300, c.success_rate * 100],
                   ],
@@ -1067,20 +1079,20 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
             "3.4 求解器行為與種子敏感度（決議 D5）",
           )}
         </h2>
-        <div className="tools">
-          <div className="tools" role="group" aria-label={t("Behavior counter", "行為計數")}>
-            {(["conflicts", "decisions", "propagations"] as const).map((f) => (
-              <button
-                key={f}
-                aria-pressed={behaviorField === f}
-                onClick={() => setBehaviorField(f)}
-              >
-                {fieldLabel(f)}
-              </button>
-            ))}
-          </div>
-          <Scale log={behaviorLog} set={setBehaviorLog} />
+      </div>
+      <div className="between">
+        <div className="tools" role="group" aria-label={t("Behavior counter", "行為計數")}>
+          {(["conflicts", "decisions", "propagations"] as const).map((f) => (
+            <button
+              key={f}
+              aria-pressed={behaviorField === f}
+              onClick={() => setBehaviorField(f)}
+            >
+              {fieldLabel(f)}
+            </button>
+          ))}
         </div>
+        <Scale log={behaviorLog} set={setBehaviorLog} />
       </div>
 
       <div className="grid">

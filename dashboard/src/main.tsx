@@ -179,8 +179,24 @@ function App() {
               )
       : null;
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") show(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <Context.Provider value={{ ...r, t, go, theme }}>
+      {open && (
+        <div
+          className="backdrop"
+          aria-hidden="true"
+          onClick={() => show(false)}
+        />
+      )}
       <aside className={open ? "open" : ""}>
         <div className="brand">
           <Layers size={30} />

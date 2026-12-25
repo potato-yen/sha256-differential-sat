@@ -313,12 +313,11 @@ export function Propagation() {
                     <th scope="row">
                       <strong>{row.stage}</strong>
                       {row.diagnostic && (
-                        <>
-                          {" "}
+                        <div className="sub-badge">
                           <span className="badge badge-warn">
                             {t("Non-default diagnostic", "非預設診斷條件")}
                           </span>
-                        </>
+                        </div>
                       )}
                       <small className="sub-text">{row.scope}</small>
                     </th>

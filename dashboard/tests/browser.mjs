@@ -679,6 +679,40 @@ try {
       .map((req) => req.split("/data/")[1]),
     ["round2/cross_solver.json"],
   );
+  // Default scales are Linear on both 3.1 and 3.4, and ECDF follows the 3.1 toggle.
+  assert.equal(
+    await r2
+      .locator('button[aria-pressed="true"]', { hasText: "Linear" })
+      .count(),
+    2,
+    "cross-solver 3.1 and 3.4 default to Linear",
+  );
+  const ecdfSection = r2.locator("section").filter({
+    has: r2.getByRole("heading", { name: /Cumulative success curves/ }),
+  });
+  const ecdfLinearTicks = await ecdfSection.locator("svg text").allTextContents();
+  assert(
+    ecdfLinearTicks.includes("150"),
+    "ECDF uses linear axis ticks by default",
+  );
+  await r2.getByRole("button", { name: "Log₁₀", exact: true }).first().click();
+  const ecdfLogTicks = await ecdfSection.locator("svg text").allTextContents();
+  assert(
+    ecdfLogTicks.includes("0.1") && !ecdfLogTicks.some((t) => /\d\.\d{4,}/.test(t)),
+    "ECDF switches to clean log10 axis ticks",
+  );
+  await r2.getByRole("button", { name: "Linear", exact: true }).first().click();
+  // Chart scroll wrappers clip vertical overflow and inner chart containers clip tooltips.
+  assert(
+    await r2.locator(".chart-scroll").first().evaluate((el) => {
+      const inner = el.querySelector("[role=img]");
+      return (
+        getComputedStyle(el).overflowY === "clip" &&
+        getComputedStyle(inner).overflow === "clip"
+      );
+    }),
+    "chart scroll frame clips tooltip overflow to prevent hover jitter",
+  );
   await r2.getByRole("button", { name: "RMST / Capped (300 s)", exact: true }).click();
   await r2.getByRole("button", { name: "Scale-free ratio (sensitivity)", exact: true }).click();
   await r2.getByRole("button", { name: "decisions", exact: true }).click();
@@ -718,6 +752,30 @@ try {
   await r2.getByText("PASSED", { exact: true }).waitFor();
   await r2.getByText("B+C\\Cs9+Cs10").first().waitFor();
   await r2.getByText("B+Cs4+Cs5+Cs6+Cs7+Cs8").first().waitFor();
+  // ablation-bc variant chart and contrast forest plot stack vertically on desktop.
+  await r2.setViewportSize({ width: 1440, height: 920 });
+  const bcBarBox = await r2
+    .locator("section")
+    .filter({
+      has: r2.getByRole("heading", {
+        name: "Mean PAR2 across all 8 ablation-bc variants",
+        exact: true,
+      }),
+    })
+    .boundingBox();
+  const bcForestBox = await r2
+    .locator("section")
+    .filter({
+      has: r2.getByRole("heading", {
+        name: "Pre-specified ablation contrasts (paired Δ & 95% CI)",
+        exact: true,
+      }),
+    })
+    .boundingBox();
+  assert(
+    bcForestBox.y >= bcBarBox.y + bcBarBox.height - 1,
+    "ablation-bc forest plot sits below the variant bar chart",
+  );
   assert.deepEqual(
     r2Requests
       .filter((req) => req.includes("/data/"))
@@ -737,6 +795,17 @@ try {
   await r2.getByText(/5\.1 Level-0 Propagation Overview/).waitFor();
   await r2.getByText("4 / 4", { exact: true }).waitFor();
   await r2.getByText("Non-default diagnostic", { exact: true }).waitFor();
+  assert(
+    await r2
+      .locator("tr.row-highlight th")
+      .first()
+      .evaluate((th) => {
+        const strong = th.querySelector("strong").getBoundingClientRect();
+        const badge = th.querySelector(".badge").getBoundingClientRect();
+        return badge.top >= strong.bottom - 1;
+      }),
+    "Non-default diagnostic badge sits on its own line below the stage title",
+  );
   await r2.getByText("repr 6140 → fixed true").first().waitFor();
   assert.equal(await r2.getByText("(repr 0)").count(), 0);
   await r2.getByRole("button", { name: "M2.e8[31]", exact: true }).click();
@@ -821,6 +890,15 @@ try {
       id + " uses the phone chart layout at 1200 px",
     );
   }
+
+  // Mobile sidebar opens via Menu button and closes when tapping the backdrop.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await visit("overview");
+  await p.getByRole("button", { name: "Menu", exact: true }).click();
+  await p.locator("aside.open").waitFor();
+  await p.locator(".backdrop").waitFor();
+  await p.mouse.click(350, 400);
+  await p.waitForFunction(() => !document.querySelector("aside.open"));
 
   // SVG and PNG exports taken on a phone use the desktop layout.
   await p.setViewportSize({ width: 390, height: 844 });
@@ -933,6 +1011,16 @@ try {
   await p.setViewportSize({ width: 1440, height: 920 });
   await button("EN").click();
   await visit("overview");
+  assert.deepEqual(
+    await p.locator(".entry-links .entry-link strong").allTextContents(),
+    [
+      "Round 1 · Exploratory Trials",
+      "Round 2 · Cross-Solver Analysis (P1)",
+      "Round 2 · Constraint Ablation (P2)",
+      "Round 2 · Propagation Mechanism (P3)",
+    ],
+    "Overview extended studies are ordered Round 1 then Round 2 P1-P3",
+  );
   await button("Pilot").click();
   await p.getByText("29", { exact: true }).first().waitFor();
   await button("Formal").click();

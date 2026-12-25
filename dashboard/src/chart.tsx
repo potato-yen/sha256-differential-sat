@@ -262,11 +262,19 @@ export function Chart({
         { categoryAxis: {}, valueAxis: {} },
         { renderer: "svg" },
       ));
+    let lastW = 0,
+      lastH = 0;
     const ro = new ResizeObserver(() => {
       // Ignore zero widths (hidden or mid-layout) so a chart keeps its layout.
       const w = frame.current!.clientWidth;
       if (w) setWidth(w);
-      c.resize();
+      const ew = el.clientWidth,
+        eh = el.clientHeight;
+      if (ew > 0 && eh > 0 && (ew !== lastW || eh !== lastH)) {
+        lastW = ew;
+        lastH = eh;
+        c.resize();
+      }
     });
     ro.observe(el);
     ro.observe(frame.current!);
@@ -365,14 +373,14 @@ export function Chart({
       )}
       <div
         ref={frame}
-        className={minWidth ? "scroll" : "chart-frame"}
+        className={minWidth ? "scroll chart-scroll" : "chart-frame"}
         data-compact={compact || undefined}
       >
         <div
           role="img"
           aria-label={title + " · " + note}
           ref={ref}
-          style={{ height, minWidth }}
+          style={{ height, minWidth, overflow: "clip" }}
         />
       </div>
     </section>

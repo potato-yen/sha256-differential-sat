@@ -185,155 +185,143 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
         </div>
       </Panel>
 
-      <div className="grid">
-        <div className="chart-col">
-          <div className="between">
-            <small>{t("Variant chart metric:", "變體圖表指標：")}</small>
-            <div className="tools" role="group" aria-label={t("Metric", "指標")}>
-              {(
-                [
-                  ["par2", "PAR2 (s)"],
-                  ["conflicts", t("Median conflicts", "衝突中位數")],
-                  ["box", t("Runtime boxplot", "耗時箱型圖")],
-                ] as const
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  aria-pressed={chartView === k}
-                  onClick={() => setChartView(k)}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-          {chartView === "box" ? (
-            <Chart
-              title={t("Verified runtime distribution (ablation-bc)", "驗證成功耗時分布（ablation-bc）")}
-              note={t(
-                "All 8 variants achieved 100/100 verified collisions. Min · Q1 · median · Q3 · max.",
-                "全部 8 組皆 100/100 驗證成功。最小值 · Q1 · 中位數 · Q3 · 最大值。",
-              )}
-              exportMeta={exportMeta("bc", "runtime-box")}
-              min={460}
-              height={310}
-              option={{
-                grid: { top: 24, bottom: 72, left: 60, right: 20 },
-                xAxis: {
-                  ...cat(labels),
-                  axisLabel: { interval: 0, rotate: 22 },
-                },
-                yAxis: axis("s"),
-                series: [
-                  {
-                    type: "boxplot",
-                    data: variants.map((v) => ({
-                      value: box(v.success_seconds),
-                      itemStyle: { color: barColor(v), borderColor: barColor(v) },
-                    })),
-                  },
-                ],
-              }}
-            />
-          ) : (
-            <Chart
-              title={
-                chartView === "par2"
-                  ? t("Mean PAR2 across all 8 ablation-bc variants", "ablation-bc 全部 8 組平均 PAR2")
-                  : t("Median conflicts across all 8 ablation-bc variants", "ablation-bc 全部 8 組衝突中位數")
-              }
-              note={t(
-                "Colour highlights presence of Cs9+Cs10 (teal), single Cs9/Cs10 (blue), full B+C (purple), Cs9+Cs10 removed (red), and B baseline (muted).",
-                "顏色區分含 Cs9+Cs10（綠）、單加 Cs9/Cs10（藍）、完整 B+C（紫）、移除 Cs9+Cs10（紅）與 B 基線（灰）。",
-              )}
-              exportMeta={exportMeta("bc", chartView)}
-              min={460}
-              height={310}
-              option={{
-                grid: { top: 28, bottom: 72, left: 64, right: 20 },
-                xAxis: {
-                  ...cat(labels),
-                  axisLabel: { interval: 0, rotate: 22 },
-                },
-                yAxis: {
-                  ...axis(chartView === "par2" ? "s" : ""),
-                  axisLabel:
-                    chartView === "conflicts"
-                      ? { formatter: (v: number) => compactNum(v) }
-                      : undefined,
-                },
-                tooltip: {
-                  trigger: "axis",
-                  formatter: (items: { dataIndex: number }[]) => {
-                    const v = variants[items[0].dataIndex];
-                    return (
-                      `<strong>${v.short_name}</strong><br>` +
-                      `<code>${v.full_name}</code><br>` +
-                      `PAR2: ${fmt(v.par2_seconds)} s · ${t("Median", "中位數")}: ${fmtOrDash(v.median_seconds)} s<br>` +
-                      `${t("Median conflicts", "衝突中位")}: ${compactNum(v.median_conflicts)} · ΔW4,5,7=0: ${v.w457_zero_count}/${v.n}`
-                    );
-                  },
-                },
-                series: [
-                  {
-                    type: "bar",
-                    barMaxWidth: 32,
-                    label: {
-                      show: true,
-                      position: "top",
-                      fontSize: 10,
-                      color: css("text"),
-                      formatter: (p: { value: number }) =>
-                        chartView === "par2" ? fmt(p.value, 2) : compactNum(p.value),
-                    },
-                    data: variants.map((v) =>
-                      dot(
-                        chartView === "par2"
-                          ? v.par2_seconds
-                          : v.median_conflicts,
-                        barColor(v),
-                      ),
-                    ),
-                  },
-                ],
-              }}
-            />
-          )}
-        </div>
-
-        <div className="chart-col">
-          <div className="between">
-            <small>{t("Contrast scale:", "比較尺度：")}</small>
-            <div className="tools" role="group" aria-label={t("Contrast scale", "比較尺度")}>
-              <button
-                aria-pressed={scale === "par2"}
-                onClick={() => setScale("par2")}
-              >
-                {t("PAR2 (primary)", "PAR2（主尺度）")}
-              </button>
-              <button
-                aria-pressed={scale === "capped"}
-                onClick={() => setScale("capped")}
-              >
-                {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
-              </button>
-            </div>
-          </div>
-          <ForestPlot
-            title={t(
-              "Pre-specified ablation contrasts (paired Δ & 95% CI)",
-              "預先指定消融比較（配對差與 95% CI）",
-            )}
-            note={t(
-              "Primary (c1–c3), Replication (r1–r2) and Secondary/Exploratory (s1–s4, c2−r2). All 800 runs succeeded on time so PAR2 equals capped time.",
-              "主確認（c1–c3）、基準重現（r1–r2）與次要探索（s1–s4、c2−r2）。全部 800 筆皆限時內成功，故 PAR2 與截尾時間一致。",
-            )}
-            unit="Δ (s)"
-            rows={forestRows}
-            exportMeta={exportMeta("bc", `forest-${scale}`)}
-          />
+      <div className="between">
+        <small>{t("Variant chart metric:", "變體圖表指標：")}</small>
+        <div className="tools" role="group" aria-label={t("Metric", "指標")}>
+          {(
+            [
+              ["par2", "PAR2 (s)"],
+              ["conflicts", t("Median conflicts", "衝突中位數")],
+              ["box", t("Runtime boxplot", "耗時箱型圖")],
+            ] as const
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              aria-pressed={chartView === k}
+              onClick={() => setChartView(k)}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
       </div>
+      {chartView === "box" ? (
+        <Chart
+          title={t("Verified runtime distribution (ablation-bc)", "驗證成功耗時分布（ablation-bc）")}
+          note={t(
+            "All 8 variants achieved 100/100 verified collisions. Min · Q1 · median · Q3 · max.",
+            "全部 8 組皆 100/100 驗證成功。最小值 · Q1 · 中位數 · Q3 · 最大值。",
+          )}
+          exportMeta={exportMeta("bc", "runtime-box")}
+          min={460}
+          height={310}
+          option={{
+            grid: { top: 24, bottom: 56, left: 60, right: 20 },
+            xAxis: cat(labels),
+            yAxis: axis("s"),
+            series: [
+              {
+                type: "boxplot",
+                data: variants.map((v) => ({
+                  value: box(v.success_seconds),
+                  itemStyle: { color: barColor(v), borderColor: barColor(v) },
+                })),
+              },
+            ],
+          }}
+        />
+      ) : (
+        <Chart
+          title={
+            chartView === "par2"
+              ? t("Mean PAR2 across all 8 ablation-bc variants", "ablation-bc 全部 8 組平均 PAR2")
+              : t("Median conflicts across all 8 ablation-bc variants", "ablation-bc 全部 8 組衝突中位數")
+          }
+          note={t(
+            "Colour highlights presence of Cs9+Cs10 (teal), single Cs9/Cs10 (blue), full B+C (purple), Cs9+Cs10 removed (red), and B baseline (muted).",
+            "顏色區分含 Cs9+Cs10（綠）、單加 Cs9/Cs10（藍）、完整 B+C（紫）、移除 Cs9+Cs10（紅）與 B 基線（灰）。",
+          )}
+          exportMeta={exportMeta("bc", chartView)}
+          min={460}
+          height={310}
+          option={{
+            grid: { top: 28, bottom: 56, left: 64, right: 20 },
+            xAxis: cat(labels),
+            yAxis: {
+              ...axis(chartView === "par2" ? "s" : ""),
+              axisLabel:
+                chartView === "conflicts"
+                  ? { formatter: (v: number) => compactNum(v) }
+                  : undefined,
+            },
+            tooltip: {
+              trigger: "axis",
+              formatter: (items: { dataIndex: number }[]) => {
+                const v = variants[items[0].dataIndex];
+                return (
+                  `<strong>${v.short_name}</strong><br>` +
+                  `<code>${v.full_name}</code><br>` +
+                  `PAR2: ${fmt(v.par2_seconds)} s · ${t("Median", "中位數")}: ${fmtOrDash(v.median_seconds)} s<br>` +
+                  `${t("Median conflicts", "衝突中位")}: ${compactNum(v.median_conflicts)} · ΔW4,5,7=0: ${v.w457_zero_count}/${v.n}`
+                );
+              },
+            },
+            series: [
+              {
+                type: "bar",
+                barMaxWidth: 40,
+                label: {
+                  show: true,
+                  position: "top",
+                  fontSize: 11,
+                  color: css("text"),
+                  formatter: (p: { value: number }) =>
+                    chartView === "par2" ? fmt(p.value, 2) : compactNum(p.value),
+                },
+                data: variants.map((v) =>
+                  dot(
+                    chartView === "par2"
+                      ? v.par2_seconds
+                      : v.median_conflicts,
+                    barColor(v),
+                  ),
+                ),
+              },
+            ],
+          }}
+        />
+      )}
+
+      <div className="between">
+        <small>{t("Contrast scale:", "比較尺度：")}</small>
+        <div className="tools" role="group" aria-label={t("Contrast scale", "比較尺度")}>
+          <button
+            aria-pressed={scale === "par2"}
+            onClick={() => setScale("par2")}
+          >
+            {t("PAR2 (primary)", "PAR2（主尺度）")}
+          </button>
+          <button
+            aria-pressed={scale === "capped"}
+            onClick={() => setScale("capped")}
+          >
+            {t("RMST 300 s (sensitivity)", "RMST 300 s（敏感度）")}
+          </button>
+        </div>
+      </div>
+      <ForestPlot
+        title={t(
+          "Pre-specified ablation contrasts (paired Δ & 95% CI)",
+          "預先指定消融比較（配對差與 95% CI）",
+        )}
+        note={t(
+          "Primary (c1–c3), Replication (r1–r2) and Secondary/Exploratory (s1–s4, c2−r2). All 800 runs succeeded on time so PAR2 equals capped time.",
+          "主確認（c1–c3）、基準重現（r1–r2）與次要探索（s1–s4、c2−r2）。全部 800 筆皆限時內成功，故 PAR2 與截尾時間一致。",
+        )}
+        unit="Δ (s)"
+        rows={forestRows}
+        exportMeta={exportMeta("bc", `forest-${scale}`)}
+      />
 
       <Panel
         title={t(

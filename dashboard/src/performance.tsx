@@ -261,6 +261,15 @@ export function Overview({ s }: Props) {
         )}
       >
         <div className="entry-links">
+          <a className="entry-link" href="#followups">
+            <strong>{t("Round 1 · Exploratory Trials", "第一輪 · 探索實驗")}</strong>
+            <small>
+              {t(
+                "4 exploratory Kissat batches (7,100 runs, seeds 201–300): W5, B Decomposition, C Context, C Random",
+                "4 個 Kissat 探索批次（7,100 次、seeds 201–300）：W5、B 拆解、C 背景、C 隨機對照",
+              )}
+            </small>
+          </a>
           <a className="entry-link" href="#cross-solver">
             <strong>{t("Round 2 · Cross-Solver Analysis (P1)", "第二輪 · 跨求解器分析（P1）")}</strong>
             <small>
@@ -285,15 +294,6 @@ export function Overview({ s }: Props) {
               {t(
                 "Read-only Kissat probe: Pure BCP, preprocessing (+ complete sweeping) & 20-seed search",
                 "唯讀 Kissat 探針：Pure BCP、初始預處理（含無上限 sweeping）與 20-seed 搜尋事件",
-              )}
-            </small>
-          </a>
-          <a className="entry-link" href="#followups">
-            <strong>{t("Round 1 · Exploratory Trials", "第一輪 · 探索實驗")}</strong>
-            <small>
-              {t(
-                "4 exploratory Kissat batches (7,100 runs, seeds 201–300): W5, B Decomposition, C Context, C Random",
-                "4 個 Kissat 探索批次（7,100 次、seeds 201–300）：W5、B 拆解、C 背景、C 隨機對照",
               )}
             </small>
           </a>

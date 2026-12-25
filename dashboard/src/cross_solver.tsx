@@ -134,6 +134,22 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
   );
   const kisRuns = order8.reduce((a, k) => a + formal.kissat[k].n, 0);
   const kisWins = order8.reduce((a, k) => a + formal.kissat[k].successes, 0);
+  // Only name a per-configuration seed count when every series really shares it.
+  const seedCounts = new Set(
+    order8.flatMap((k) => [formal.kissat[k].n, formal.cadical[k].n]),
+  );
+  const seedsPerConfig = seedCounts.size === 1 ? [...seedCounts][0] : null;
+  const timedOut = order8.filter(
+    (k) =>
+      formal.kissat[k].statuses.TIMEOUT > 0 ||
+      formal.cadical[k].statuses.TIMEOUT > 0,
+  );
+  const timedOutNames = timedOut.map((k) => `${k} (${formal.kissat[k].mask})`);
+  const timedOutLabel =
+    timedOutNames.length < 2
+      ? timedOutNames.join("")
+      : `${timedOutNames.slice(0, -1).join(", ")} and ${timedOutNames.at(-1)}`;
+  const timedOutLabelZh = timedOutNames.join("、");
 
   const curveVariants =
     curveFilter === "fast"
@@ -399,8 +415,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
         <Chart
           title={t("Success rate & timeouts · Base 8", "成功率與逾時數 · 基礎 8 組")}
           note={t(
-            `Verified on-time collisions as a percentage of the ${formal.kissat[order8[0]].n} seeds per configuration. Only none (000) and C (001) experienced timeouts in either solver.`,
-            `每組 ${formal.kissat[order8[0]].n} 個種子內限時驗證成功的百分比。兩求解器皆僅在 none (000) 與 C (001) 發生逾時。`,
+            `Verified on-time collisions as a percentage of ${seedsPerConfig === null ? "each configuration's own seeds" : `the ${seedsPerConfig} seeds per configuration`}. ${timedOut.length ? `Only ${timedOutLabel} experienced timeouts in either solver.` : "No configuration timed out in either solver."}`,
+            `${seedsPerConfig === null ? "各組自身種子數" : `每組 ${seedsPerConfig} 個種子`}內限時驗證成功的百分比。${timedOut.length ? `兩求解器皆僅在 ${timedOutLabelZh} 發生逾時。` : "兩求解器皆未發生逾時。"}`,
           )}
           exportMeta={exportMeta("formal", "success-rate")}
           min={460}
@@ -435,8 +451,12 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   color: css("muted"),
                   formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
                 },
-                // A percentage axis needs the rate, not the raw count.
-                data: order8.map((k) => formal.kissat[k].success_rate * 100),
+                // A percentage axis needs the rate, not the raw count. Scaling the
+                // counts keeps the exported series free of float noise, and
+                // success_rate is successes / n by construction.
+                data: order8.map(
+                  (k) => (100 * formal.kissat[k].successes) / formal.kissat[k].n,
+                ),
               },
               {
                 name: "CaDiCaL 2.2.1",
@@ -450,8 +470,12 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   color: css("muted"),
                   formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
                 },
-                // A percentage axis needs the rate, not the raw count.
-                data: order8.map((k) => formal.cadical[k].success_rate * 100),
+                // A percentage axis needs the rate, not the raw count. Scaling the
+                // counts keeps the exported series free of float noise, and
+                // success_rate is successes / n by construction.
+                data: order8.map(
+                  (k) => (100 * formal.cadical[k].successes) / formal.cadical[k].n,
+                ),
               },
             ],
           }}

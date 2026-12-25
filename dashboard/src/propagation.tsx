@@ -773,10 +773,17 @@ export function Propagation() {
                 {s3Variants.flatMap((v) =>
                   (["e8[31]", "e9[31]"] as const).map((stepKey) => {
                     const pair = stage3.by_variant[v].distinct_pairs[stepKey];
-                    // Per variant, from the data: seeds that resolve to different
-                    // representatives are listed, never collapsed into one number.
+                    // Per variant, from the data. repr_var is 0 unless the probe
+                    // really eliminated the M2 literal into an M1 representative
+                    // (shared_repr), so a variant that fixes both targets directly
+                    // has no shared representative to name. Seeds that resolve to
+                    // different representatives are listed, never collapsed.
                     const reprVars = [
-                      ...new Set(pair.per_seed.map((s) => s.repr_var)),
+                      ...new Set(
+                        pair.per_seed
+                          .filter((s) => s.shared_repr && s.repr_var > 0)
+                          .map((s) => s.repr_var),
+                      ),
                     ];
                     const repr = reprVars.length ? reprVars.join(" / ") : "—";
                     const phaseStr =

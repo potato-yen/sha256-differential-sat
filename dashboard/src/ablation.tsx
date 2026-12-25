@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Chart, axis, cat, dot } from "./chart";
 import { Load, Panel, Table, box, css, fmt, github, useApp } from "./shared";
 import {
+  BreakableName,
   ForestPlot,
   PairedFamilyTable,
   PathFamilyTable,
@@ -330,7 +331,6 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
             unit="Δ (s)"
             rows={forestRows}
             exportMeta={exportMeta("bc", `forest-${scale}`)}
-            left={205}
           />
         </div>
       </div>
@@ -368,7 +368,9 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
                 <th scope="row">
                   <strong>{v.short_name}</strong>
                   {v.short_name !== v.full_name && (
-                    <small className="sub-mono">{v.full_name}</small>
+                    <small className="sub-mono">
+                      <BreakableName name={v.full_name} />
+                    </small>
                   )}
                 </th>
                 <td>
@@ -638,7 +640,9 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
                 <th scope="row">
                   <strong>{v.short_name}</strong>
                   {v.short_name !== v.full_name && (
-                    <small className="sub-mono">{v.full_name}</small>
+                    <small className="sub-mono">
+                      <BreakableName name={v.full_name} />
+                    </small>
                   )}
                 </th>
                 <td>
@@ -783,7 +787,6 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
           "a1 與 a2 歸類為 0c（不確定：未達顯著且相對 CI 跨越 ±10%）。嚴禁將未達顯著解讀為無效、等效或不具必要性。",
         )}
         unit="Δ (s)"
-        left={180}
         exportMeta={exportMeta("ac", `eff-forest-${scale}`)}
         rows={effItems.map((x) => ({
           label: `${x.id}: ${x.change}`,

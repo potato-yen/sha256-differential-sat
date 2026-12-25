@@ -571,6 +571,84 @@ export function effectRuleNote(t: Translate) {
   );
 }
 
+export const MAX_Y_LABEL_UNITS = 18;
+
+export function textUnits(text: string): number {
+  let units = 0;
+  for (const ch of text) {
+    units += /[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 1.7 : 1;
+  }
+  return units;
+}
+
+export function wrapAxisLabel(
+  text: string,
+  maxUnits = MAX_Y_LABEL_UNITS,
+): string {
+  const trimmed = text.trim();
+  if (trimmed.includes("\n") || textUnits(trimmed) <= maxUnits) return trimmed;
+
+  const trySplit = (
+    sep: string,
+    leftSuffix: string,
+    rightPrefix: string,
+  ): string | null => {
+    const idx = trimmed.indexOf(sep);
+    if (idx <= 0) return null;
+    const left = (trimmed.slice(0, idx) + leftSuffix).trim();
+    const right = (rightPrefix + trimmed.slice(idx + sep.length)).trim();
+    if (!left || !right) return null;
+    return `${wrapAxisLabel(left, maxUnits)}\n${wrapAxisLabel(right, maxUnits)}`;
+  };
+
+  for (const [sep, ls, rp] of [
+    [" · ", "", ""],
+    [": ", ":", ""],
+    [" (", "", "("],
+    [" → ", " →", ""],
+  ] as const) {
+    const wrapped = trySplit(sep, ls, rp);
+    if (wrapped) return wrapped;
+  }
+
+  const words = trimmed.split(/\s+/);
+  if (words.length > 1) {
+    const lines: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (current && textUnits(candidate) > maxUnits) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.join("\n");
+  }
+
+  return trimmed;
+}
+
+export function BreakableName({ name }: { name: string }) {
+  const parts = name.split(/([+\\])/);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part === "+" || part === "\\" ? (
+          <span key={i}>
+            {part}
+            <wbr />
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export type ForestRow = {
   label: string;
   mean: number;
@@ -585,7 +663,7 @@ export function ForestPlot({
   unit,
   rows,
   exportMeta,
-  left = 175,
+  left,
 }: {
   title: string;
   note: string;
@@ -594,6 +672,18 @@ export function ForestPlot({
   exportMeta: { prefix: string; meta: Record<string, unknown> };
   left?: number;
 }) {
+  const wrappedLabels = rows.map((r) => wrapAxisLabel(r.label));
+  const maxLines = Math.max(
+    1,
+    ...wrappedLabels.map((l) => l.split("\n").length),
+  );
+  const maxLineUnits = Math.max(
+    1,
+    ...wrappedLabels.flatMap((l) => l.split("\n").map(textUnits)),
+  );
+  const autoLeft = Math.max(96, Math.round(maxLineUnits * 7.2) + 18);
+  const gridLeft = left ?? autoLeft;
+  const rowStep = maxLines >= 3 ? 52 : maxLines === 2 ? 44 : 32;
   const rowColor = (tone?: ForestRow["tone"]) => css(tone ?? "accent");
   const renderItem: NonNullable<CustomSeriesOption["renderItem"]> = (
     _params,
@@ -626,11 +716,15 @@ export function ForestPlot({
       exportMeta={exportMeta}
       data={rows}
       min={480}
-      height={Math.max(230, rows.length * 32 + 92)}
+      height={Math.max(240, rows.length * rowStep + 92)}
       option={{
-        grid: { left, right: 28, top: 20, bottom: 62 },
+        grid: { left: gridLeft, right: 28, top: 20, bottom: 62 },
         xAxis: axis(unit),
-        yAxis: { ...cat(rows.map((r) => r.label)), inverse: true },
+        yAxis: {
+          ...cat(wrappedLabels),
+          inverse: true,
+          axisLabel: { interval: 0, lineHeight: 14 },
+        },
         tooltip: {
           formatter: ({ dataIndex }: { dataIndex: number }) => {
             const row = rows[dataIndex];

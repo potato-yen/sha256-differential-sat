@@ -164,6 +164,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
     ...order8.flatMap((k) => formal.cadical[k].success_seconds),
   ];
   const minTime = Math.min(...allSuccessTimes);
+  const minAxis = Math.pow(10, Math.floor(Math.log10(minTime)));
 
   // 3.2 factorial comparisons
   const p1dItems =
@@ -340,7 +341,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   "截尾時間 = min(t, 300 s)，消除 2T 罰分扭曲。",
                 )) +
             (perfLog
-              ? t("Log₁₀ vertical axis; bar labels show actual seconds.", "縱軸為對數₁₀尺度；柱頂標示實際秒數。")
+              ? t("Log₁₀ vertical axis.", "縱軸為對數₁₀尺度。")
               : t("Linear vertical axis (seconds).", "線性縱軸（秒）。"))
           }
           exportMeta={exportMeta("formal", "par2-comparison")}
@@ -391,13 +392,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 type: "bar",
                 barMaxWidth: 22,
                 itemStyle: { color: kissatColor },
-                label: {
-                  show: true,
-                  position: "top",
-                  fontSize: 10,
-                  color: css("muted"),
-                  formatter: (p: { value: number }) => fmt(p.value, 1),
-                },
                 data: order8.map((k) =>
                   perfMetric === "par2"
                     ? formal.kissat[k].par2_seconds
@@ -409,13 +403,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 type: "bar",
                 barMaxWidth: 22,
                 itemStyle: { color: cadicalColor },
-                label: {
-                  show: true,
-                  position: "top",
-                  fontSize: 10,
-                  color: css("muted"),
-                  formatter: (p: { value: number }) => fmt(p.value, 1),
-                },
                 data: order8.map((k) =>
                   perfMetric === "par2"
                     ? formal.cadical[k].par2_seconds
@@ -446,8 +433,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 const c = formal.cadical[name];
                 return (
                   `<strong>${variantLabel(k)}</strong><br>` +
-                  `Kissat: ${k.successes}/${k.n} SAT · ${k.statuses.TIMEOUT} TIMEOUT<br>` +
-                  `CaDiCaL: ${c.successes}/${c.n} SAT · ${c.statuses.TIMEOUT} TIMEOUT`
+                  `Kissat: ${k.successes}/${k.n} (${fmt((100 * k.successes) / k.n, 0)}%) SAT · ${k.statuses.TIMEOUT} TIMEOUT<br>` +
+                  `CaDiCaL: ${c.successes}/${c.n} (${fmt((100 * c.successes) / c.n, 0)}%) SAT · ${c.statuses.TIMEOUT} TIMEOUT`
                 );
               },
             },
@@ -457,13 +444,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 type: "bar",
                 barMaxWidth: 22,
                 itemStyle: { color: kissatColor },
-                label: {
-                  show: true,
-                  position: "top",
-                  fontSize: 10,
-                  color: css("muted"),
-                  formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
-                },
                 // A percentage axis needs the rate, not the raw count. Scaling the
                 // counts keeps the exported series free of float noise, and
                 // success_rate is successes / n by construction.
@@ -476,13 +456,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 type: "bar",
                 barMaxWidth: 22,
                 itemStyle: { color: cadicalColor },
-                label: {
-                  show: true,
-                  position: "top",
-                  fontSize: 10,
-                  color: css("muted"),
-                  formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
-                },
                 // A percentage axis needs the rate, not the raw count. Scaling the
                 // counts keeps the exported series free of float noise, and
                 // success_rate is successes / n by construction.
@@ -570,7 +543,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           option={{
             grid: { top: 52, bottom: 54, left: 56, right: 20 },
             legend: { type: "scroll" },
-            xAxis: { ...axis("s", true), min: Math.max(0.3, minTime * 0.8), max: 300 },
+            xAxis: { ...axis("s", true), min: minAxis, max: 300 },
             yAxis: { ...axis("%"), min: 0, max: 100 },
             tooltip: { trigger: "axis" },
             series: curveVariants.flatMap((name) => {
@@ -586,7 +559,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   lineStyle: { color: col, width: 2, type: "solid" },
                   itemStyle: { color: col },
                   data: [
-                    [Math.max(0.3, minTime * 0.8), 0],
+                    [minAxis, 0],
                     ...k.cumulative.map(([x, y]) => [x, y * 100]),
                     [300, k.success_rate * 100],
                   ],
@@ -599,7 +572,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   lineStyle: { color: col, width: 2, type: "dashed" },
                   itemStyle: { color: col },
                   data: [
-                    [Math.max(0.3, minTime * 0.8), 0],
+                    [minAxis, 0],
                     ...c.cumulative.map(([x, y]) => [x, y * 100]),
                     [300, c.success_rate * 100],
                   ],
@@ -760,7 +733,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           unit={factScale === "ratio" ? t("Ratio Δ (C − K)", "比值差（C − K）") : "Δ (s) · CaDiCaL − Kissat"}
           rows={forestRows}
           exportMeta={exportMeta("formal", `factorial-cross-forest-${factScale}`)}
-          left={182}
         />
       </div>
 
@@ -960,7 +932,6 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
             "求解器內變化皆採同批配對種子（絕不跨批相減）；跨求解器列採獨立雙樣本 Welch-t 置換檢定。CaDiCaL b2（B+Cs9+Cs10 → B+C）雙側皆為 D5 確定性軌跡。",
           )}
           unit="ΔPAR2 (s)"
-          left={195}
           exportMeta={exportMeta("formal", "redundant-forest")}
           rows={[
             {
@@ -971,14 +942,14 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
               detail: `${signed(kisRed.mean)} s [${signed(kisRed.ci95[0])}, ${signed(kisRed.ci95[1])}] · ${signedPct(kisRed.rel_delta)} · Holm p = ${fmtP(kisRed.p_adj_primary)}`,
             },
             {
-              label: `CaDiCaL · B → B+Cs9+Cs10${d5Suffix(d5Arms("B", "B+Cs9+Cs10"))}`,
+              label: `CaDiCaL${d5Suffix(d5Arms("B", "B+Cs9+Cs10"))} · B → B+Cs9+Cs10`,
               mean: cadRed.mean,
               ci95: cadRed.ci95,
               tone: effectTone(cadRed.label),
               detail: `${signed(cadRed.mean)} s [${signed(cadRed.ci95[0])}, ${signed(cadRed.ci95[1])}] · ${signedPct(cadRed.rel_delta)} · Holm p = ${fmtP(cadRed.p_adj_primary)}`,
             },
             {
-              label: `CaDiCaL · B+Cs9+Cs10 → B+C${d5Suffix(d5Arms("B+Cs9+Cs10", "B+C"))}`,
+              label: `CaDiCaL${d5Suffix(d5Arms("B+Cs9+Cs10", "B+C"))} · B+Cs9+Cs10 → B+C`,
               mean: cadRedToFull.mean,
               ci95: cadRedToFull.ci95,
               tone: "accent",

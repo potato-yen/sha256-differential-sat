@@ -84,7 +84,14 @@ function compactOption(option: Obj, width: number): Obj {
     (typeof grid?.right === "number" ? grid.right : 14);
   const shrink = (a: unknown, horizontal: boolean) => {
     if (!plain(a) || !Object.keys(a).length) return a;
-    const label: Obj = { ...a.axisLabel, fontSize: 10, hideOverlap: true };
+    const label: Obj = {
+      ...a.axisLabel,
+      fontSize: 10,
+      hideOverlap: true,
+      ...(typeof a.axisLabel?.lineHeight === "number"
+        ? { lineHeight: Math.min(a.axisLabel.lineHeight, 12) }
+        : {}),
+    };
     const fixed =
       a.axisLabel?.interval !== undefined && a.axisLabel.interval !== 0;
     const data: unknown[] = a.type === "category" ? (a.data ?? []) : [];

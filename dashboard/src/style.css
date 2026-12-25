@@ -629,7 +629,16 @@ aside {
     padding-right: 10px;
     max-width: 42vw;
     white-space: normal;
+    overflow-wrap: break-word;
     box-shadow: 6px 0 6px -6px color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .scroll table th:first-child .badge,
+  .scroll table td:first-child .badge {
+    white-space: normal;
+  }
+  .scroll table th:first-child .sub-mono {
+    min-width: 16ch;
+    max-width: 38vw;
   }
   .scroll tbody tr:hover td:first-child,
   .scroll tbody tr:hover th:first-child {
@@ -753,9 +762,11 @@ nav small.nav-section {
   padding-top: 12px;
 }
 .sub-mono {
-  font: 11px var(--mono);
+  font: 11px/1.35 var(--mono);
   color: var(--muted);
   margin-top: 2px;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .sub-text {
   font-size: 11px;

@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Chart, axis, cat } from "./chart";
 import { Load, Panel, Table, css, fmt, github, useApp, type Translate } from "./shared";
 import {
+  BreakableName,
   compactNum,
+  wrapAxisLabel,
   type PropagationData,
   type TargetState,
 } from "./round2_types";
@@ -213,6 +215,9 @@ export function Propagation() {
           `${shortName(v)} · e8[31]`,
           `${shortName(v)} · e9[31]`,
         ]);
+        const wrappedPairCategories = pairCategories.map((label) =>
+          wrapAxisLabel(label),
+        );
         const probingPoints: [number, number, number, string, number][] = [];
         const stablePoints: [number, number, number, string, number][] = [];
         const fixedCounts: number[] = [];
@@ -547,7 +552,9 @@ export function Propagation() {
                       <th scope="row">
                         <strong>{shortName(v)}</strong>
                         {shortName(v) !== v && (
-                          <small className="sub-mono">{v}</small>
+                          <small className="sub-mono">
+                            <BreakableName name={v} />
+                          </small>
                         )}
                       </th>
                       <td>{row.counters.units}</td>
@@ -682,11 +689,15 @@ export function Propagation() {
                 )}
                 exportMeta={exportMeta("stage3-rates")}
                 min={460}
-                height={310}
+                height={340}
                 option={{
-                  grid: { left: 162, right: 24, top: 42, bottom: 50 },
+                  grid: { left: 132, right: 24, top: 42, bottom: 50 },
                   xAxis: { ...axis(t("Seeds (out of 20)", "種子數（共 20）")), min: 0, max: 20 },
-                  yAxis: { ...cat(pairCategories), inverse: true },
+                  yAxis: {
+                    ...cat(wrappedPairCategories),
+                    inverse: true,
+                    axisLabel: { interval: 0, lineHeight: 14 },
+                  },
                   tooltip: { trigger: "axis" },
                   series: [
                     {
@@ -720,15 +731,19 @@ export function Propagation() {
                 )}
                 exportMeta={exportMeta("stage3-events")}
                 min={460}
-                height={310}
+                height={340}
                 option={{
-                  grid: { left: 162, right: 24, top: 42, bottom: 52 },
+                  grid: { left: 132, right: 24, top: 42, bottom: 52 },
                   xAxis: {
                     ...axis(t("Conflicts at first level-0 fixing", "首次固定時衝突數")),
                     min: 0,
                     axisLabel: { formatter: (v: number) => compactNum(v) },
                   },
-                  yAxis: { ...cat(pairCategories), inverse: true },
+                  yAxis: {
+                    ...cat(wrappedPairCategories),
+                    inverse: true,
+                    axisLabel: { interval: 0, lineHeight: 14 },
+                  },
                   tooltip: {
                     formatter: ({ value }: { value: [number, number, number, string, number] }) =>
                       `<strong>${pairCategories[value[1]]}</strong><br>` +

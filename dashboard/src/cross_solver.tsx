@@ -127,6 +127,11 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
     (a, v) => a + v.n,
     0,
   );
+  // success requires seconds <= timeout, so a late SAT must not be counted here.
+  const bridgeWins = Object.values(formal.kissat_bridge).reduce(
+    (a, v) => a + v.successes,
+    0,
+  );
   const kisRuns = order8.reduce((a, k) => a + formal.kissat[k].n, 0);
   const kisWins = order8.reduce((a, k) => a + formal.kissat[k].successes, 0);
 
@@ -239,7 +244,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           <div>
             <small>{t("Kissat Bridge (B, B+Cs9+Cs10)", "Kissat Bridge（B、B+Cs9+Cs10）")}</small>
             <strong>
-              {bridgeRuns} / {bridgeRuns}
+              {bridgeWins} / {bridgeRuns}
             </strong>
           </div>
           <div>
@@ -394,8 +399,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
         <Chart
           title={t("Success rate & timeouts · Base 8", "成功率與逾時數 · 基礎 8 組")}
           note={t(
-            "Verified on-time collisions out of 100 seeds. Only none (000) and C (001) experienced timeouts in either solver.",
-            "100 個種子內的限時驗證成功數。兩求解器皆僅在 none (000) 與 C (001) 發生逾時。",
+            `Verified on-time collisions as a percentage of the ${formal.kissat[order8[0]].n} seeds per configuration. Only none (000) and C (001) experienced timeouts in either solver.`,
+            `每組 ${formal.kissat[order8[0]].n} 個種子內限時驗證成功的百分比。兩求解器皆僅在 none (000) 與 C (001) 發生逾時。`,
           )}
           exportMeta={exportMeta("formal", "success-rate")}
           min={460}
@@ -412,8 +417,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 const c = formal.cadical[name];
                 return (
                   `<strong>${variantLabel(k)}</strong><br>` +
-                  `Kissat: ${k.successes}/100 SAT · ${k.statuses.TIMEOUT} TIMEOUT<br>` +
-                  `CaDiCaL: ${c.successes}/100 SAT · ${c.statuses.TIMEOUT} TIMEOUT`
+                  `Kissat: ${k.successes}/${k.n} SAT · ${k.statuses.TIMEOUT} TIMEOUT<br>` +
+                  `CaDiCaL: ${c.successes}/${c.n} SAT · ${c.statuses.TIMEOUT} TIMEOUT`
                 );
               },
             },
@@ -428,9 +433,10 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   position: "top",
                   fontSize: 10,
                   color: css("muted"),
-                  formatter: (p: { value: number }) => `${p.value}%`,
+                  formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
                 },
-                data: order8.map((k) => formal.kissat[k].successes),
+                // A percentage axis needs the rate, not the raw count.
+                data: order8.map((k) => formal.kissat[k].success_rate * 100),
               },
               {
                 name: "CaDiCaL 2.2.1",
@@ -442,9 +448,10 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                   position: "top",
                   fontSize: 10,
                   color: css("muted"),
-                  formatter: (p: { value: number }) => `${p.value}%`,
+                  formatter: (p: { value: number }) => `${fmt(p.value, 0)}%`,
                 },
-                data: order8.map((k) => formal.cadical[k].successes),
+                // A percentage axis needs the rate, not the raw count.
+                data: order8.map((k) => formal.cadical[k].success_rate * 100),
               },
             ],
           }}
@@ -1268,6 +1275,8 @@ function CrossSolverPilot({ data }: { data: CrossSolverData }) {
   const cadicalColor = css("ok");
   const cadWins = order9.reduce((a, k) => a + pilot.cadical[k].successes, 0);
   const kisWins = order8.reduce((a, k) => a + pilot.kissat[k].successes, 0);
+  const cadPilotRuns = order9.reduce((a, k) => a + pilot.cadical[k].n, 0);
+  const kisPilotRuns = order8.reduce((a, k) => a + pilot.kissat[k].n, 0);
   return (
     <>
       <Panel
@@ -1278,12 +1287,26 @@ function CrossSolverPilot({ data }: { data: CrossSolverData }) {
       >
         <div className="stats">
           <div>
-            <small>{t("CaDiCaL Pilot (9 × 5)", "CaDiCaL Pilot（9 × 5）")}</small>
-            <strong>{cadWins} / 45</strong>
+            <small>
+              {t(
+                `CaDiCaL Pilot (${order9.length} × ${meta.cadical_pilot.seeds.length})`,
+                `CaDiCaL Pilot（${order9.length} × ${meta.cadical_pilot.seeds.length}）`,
+              )}
+            </small>
+            <strong>
+              {cadWins} / {cadPilotRuns}
+            </strong>
           </div>
           <div>
-            <small>{t("Kissat Pilot (8 × 5)", "Kissat Pilot（8 × 5）")}</small>
-            <strong>{kisWins} / 40</strong>
+            <small>
+              {t(
+                `Kissat Pilot (${order8.length} × ${meta.kissat_pilot.seeds.length})`,
+                `Kissat Pilot（${order8.length} × ${meta.kissat_pilot.seeds.length}）`,
+              )}
+            </small>
+            <strong>
+              {kisWins} / {kisPilotRuns}
+            </strong>
           </div>
           <div>
             <small>{t("Seeds", "種子範圍")}</small>

@@ -773,7 +773,12 @@ export function Propagation() {
                 {s3Variants.flatMap((v) =>
                   (["e8[31]", "e9[31]"] as const).map((stepKey) => {
                     const pair = stage3.by_variant[v].distinct_pairs[stepKey];
-                    const repr = stepKey === "e8[31]" ? 6140 : 6709;
+                    // Per variant, from the data: seeds that resolve to different
+                    // representatives are listed, never collapsed into one number.
+                    const reprVars = [
+                      ...new Set(pair.per_seed.map((s) => s.repr_var)),
+                    ];
+                    const repr = reprVars.length ? reprVars.join(" / ") : "—";
                     const phaseStr =
                       Object.entries(pair.phases)
                         .map(([ph, n]) => `${ph}: ${n}`)
@@ -897,20 +902,27 @@ export function Propagation() {
                 <div className="gate-card">
                   <div className="between">
                     <strong>{t("Original Kissat integrity", "原版 Kissat 完整性")}</strong>
-                    <span className="badge badge-ok">
+                    <span
+                      className={`badge badge-${gates.verdicts.original_unchanged ? "ok" : "err"}`}
+                    >
                       {gates.verdicts.original_unchanged ? "PASS" : "FAIL"}
                     </span>
                   </div>
                   <p>
                     commit <code>{gates.original.commit.slice(0, 7)}</code> ·{" "}
-                    {t("clean tree", "工作樹乾淨")} · binary{" "}
+                    {gates.original.clean
+                      ? t("clean tree", "工作樹乾淨")
+                      : t("MODIFIED tree", "工作樹已被修改")}{" "}
+                    · binary{" "}
                     <code>{gates.original.binary_sha256.slice(0, 12)}…</code>
                   </p>
                 </div>
                 <div className="gate-card">
                   <div className="between">
                     <strong>{t("Python BCP = Kissat Probe", "Python BCP 與 Probe 一致")}</strong>
-                    <span className="badge badge-ok">
+                    <span
+                      className={`badge badge-${gates.verdicts.stage1_python_equals_probe ? "ok" : "err"}`}
+                    >
                       {gates.verdicts.stage1_python_equals_probe ? "PASS" : "FAIL"}
                     </span>
                   </div>
@@ -924,7 +936,9 @@ export function Propagation() {
                 <div className="gate-card">
                   <div className="between">
                     <strong>{t("Same-host zero drift", "同機零行為漂移")}</strong>
-                    <span className="badge badge-ok">
+                    <span
+                      className={`badge badge-${gates.verdicts.zero_drift ? "ok" : "err"}`}
+                    >
                       {gates.verdicts.zero_drift ? "PASS" : "FAIL"}
                     </span>
                   </div>
@@ -938,7 +952,9 @@ export function Propagation() {
                 <div className="gate-card">
                   <div className="between">
                     <strong>{t("DRAT proof cross-check", "DRAT 證明交叉核對")}</strong>
-                    <span className="badge badge-ok">
+                    <span
+                      className={`badge badge-${gates.verdicts.drat_subset ? "ok" : "err"}`}
+                    >
                       {gates.verdicts.drat_subset ? "PASS" : "FAIL"}
                     </span>
                   </div>

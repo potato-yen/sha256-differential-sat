@@ -122,7 +122,12 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
               : `[${t("Sub", "次要")}] ${x.id}: ${x.change}`,
           mean: x.mean,
           ci95: x.ci95,
-          tone: (x.p_adj_primary < 0.05 ? "ok" : "muted") as "ok" | "muted",
+          // Same rule as the primary rows: the sign decides the colour, so a
+          // significant PAR2 increase is never drawn as an improvement.
+          tone: (x.label === "−" ? "ok" : x.label === "+" ? "error" : "muted") as
+            | "ok"
+            | "error"
+            | "muted",
           detail: `${x.change}<br>${signed(x.mean)} s [${signed(x.ci95[0])}, ${signed(x.ci95[1])}]${x.rel_delta != null ? ` · ${signedPct(x.rel_delta)}` : ""}<br>Holm p = ${fmtP(x.p_adj_primary)} · ${x.label} (${x.robustness})`,
         }))
       : []),
@@ -445,6 +450,12 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
     ([name, rule]) => [data.meta.aliases[name] ?? name, rule],
   );
 
+  // Derived from the payload, as the B-background panel does: these cells must
+  // not keep reporting the archived numbers if ablation-ac is ever re-run.
+  const totalRuns = variants.reduce((a, v) => a + v.n, 0);
+  const totalWins = variants.reduce((a, v) => a + v.successes, 0);
+  const a2Path = pathFull.find((x) => x.id === "a2");
+
   return (
     <>
       <Panel
@@ -460,11 +471,15 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
           </div>
           <div>
             <small>{t("Verified on time", "時限內驗證成功")}</small>
-            <strong>400 / 400</strong>
+            <strong>
+              {totalWins} / {totalRuns}
+            </strong>
           </div>
           <div>
             <small>{t("Path convergence (a2)", "補回 Cs5 路徑提升（a2）")}</small>
-            <strong>+75.0 pp</strong>
+            <strong>
+              {a2Path ? `${signed(a2Path.delta_pp, 1)} pp` : "—"}
+            </strong>
           </div>
           <div>
             <small>{t("Seeds (new)", "全新種子")}</small>
@@ -653,29 +668,39 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
             "n",
             t("Pass 8 indices", "通過 8 位元"),
             t("Pass all 9", "通過全 9 位元"),
-            t("Counterexamples", "反例"),
+            t("Counterexamples (per variant)", "反例（每變體）"),
           ]}
         >
-          {w5Entries.flatMap(([label, rule]) =>
-            rule.classes
-              .filter((c) => c.label !== "other" || c.n > 0)
-              .map((c) => (
-                <tr key={`${label}-${c.label}`}>
-                  <th scope="row">
-                    {label} ·{" "}
-                    {c.label === "full"
-                      ? t("Full Table 1", "完整表 1")
-                      : t("Δe4 diagonal only", "僅 Δe4 斜線")}
-                  </th>
-                  <td>{c.n}</td>
-                  <td>{c.pass8}</td>
-                  <td>{c.pass9}</td>
-                  <td>
+          {w5Entries.flatMap(([label, rule]) => {
+            // The filter keeps a non-empty "other" class, so every class label
+            // it can yield needs its own name here.
+            const classes = rule.classes.filter(
+              (c) => c.label !== "other" || c.n > 0,
+            );
+            return classes.map((c, index) => (
+              <tr key={`${label}-${c.label}`}>
+                <th scope="row">
+                  {label} ·{" "}
+                  {c.label === "full"
+                    ? t("Full Table 1", "完整表 1")
+                    : c.label === "e4_only"
+                      ? t("Δe4 diagonal only", "僅 Δe4 斜線")
+                      : t("Other deviations", "其他偏離")}
+                </th>
+                <td>{c.n}</td>
+                <td>{c.pass8}</td>
+                <td>{c.pass9}</td>
+                {/* Counterexamples are a property of the rule, not of a path
+                    class: printed once per variant so the rows cannot be summed
+                    into a double count. */}
+                {index === 0 ? (
+                  <td rowSpan={classes.length}>
                     {rule.pass_but_deviate + rule.fail_but_conform}
                   </td>
-                </tr>
-              )),
-          )}
+                ) : null}
+              </tr>
+            ));
+          })}
         </Table>
       </Panel>
 

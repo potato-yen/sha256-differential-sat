@@ -253,6 +253,52 @@ export function Overview({ s }: Props) {
           </a>
         </div>
       </Panel>
+      <Panel
+        title={t("Extended studies (reported apart from Core Formal)", "延伸研究（與核心正式實驗分開報告）")}
+        note={t(
+          "Core Formal (Kissat 4.0.4, 800 runs, seeds 101–200) and Core Pilot (40 runs, seeds 1–5) remain strictly separated from the follow-up layers below.",
+          "核心 Formal（Kissat 4.0.4、800 次、seeds 101–200）與核心 Pilot（40 次、seeds 1–5）與以下各補充研究層級嚴格分開統計。",
+        )}
+      >
+        <div className="entry-links">
+          <a className="entry-link" href="#cross-solver">
+            <strong>{t("Round 2 · Cross-Solver Analysis (P1)", "第二輪 · 跨求解器分析（P1）")}</strong>
+            <small>
+              {t(
+                "CaDiCaL 2.2.1 (900 formal + 45 pilot) vs Kissat 4.0.4 + Kissat Bridge (200) · Decision D5",
+                "CaDiCaL 2.2.1（900 formal + 45 pilot）vs Kissat 4.0.4 + Kissat Bridge（200）· 決議 D5",
+              )}
+            </small>
+          </a>
+          <a className="entry-link" href="#followups?plan=ablation">
+            <strong>{t("Round 2 · Constraint Ablation (P2)", "第二輪 · 約束消融實驗（P2）")}</strong>
+            <small>
+              {t(
+                "Pre-specified B-background (800 runs) & A-background (400 runs) ablations, seeds 301–400",
+                "預先指定 B 背景（800 次）與 A 背景（400 次）消融實驗，seeds 301–400",
+              )}
+            </small>
+          </a>
+          <a className="entry-link" href="#followups?plan=propagation">
+            <strong>{t("Round 2 · Propagation Mechanism (P3)", "第二輪 · Level-0 傳播機制（P3）")}</strong>
+            <small>
+              {t(
+                "Read-only Kissat probe: Pure BCP, preprocessing (+ complete sweeping) & 20-seed search",
+                "唯讀 Kissat 探針：Pure BCP、初始預處理（含無上限 sweeping）與 20-seed 搜尋事件",
+              )}
+            </small>
+          </a>
+          <a className="entry-link" href="#followups">
+            <strong>{t("Round 1 · Exploratory Trials", "第一輪 · 探索實驗")}</strong>
+            <small>
+              {t(
+                "4 exploratory Kissat batches (7,100 runs, seeds 201–300): W5, B Decomposition, C Context, C Random",
+                "4 個 Kissat 探索批次（7,100 次、seeds 201–300）：W5、B 拆解、C 背景、C 隨機對照",
+              )}
+            </small>
+          </a>
+        </div>
+      </Panel>
     </>
   );
 }
@@ -358,6 +404,25 @@ export function Performance({ s }: Props) {
             )}
           </Runs>
           <Pair />
+          <Panel
+            title={t("Related extended studies", "相關延伸研究")}
+            note={t(
+              "Explore cross-solver replication and pre-specified constraint ablations (reported apart from Core Formal).",
+              "前往查看跨求解器複現與預先指定約束消融實驗（與核心正式實驗分開報告）。",
+            )}
+          >
+            <div className="tools">
+              <a href="#cross-solver">
+                {t("Cross-Solver Performance (P1) →", "跨求解器效能比較（P1）→")}
+              </a>
+              <a href="#followups?plan=ablation">
+                {t("Constraint Ablation (P2) →", "約束消融分析（P2）→")}
+              </a>
+              <a href="#followups?plan=propagation">
+                {t("Level-0 Propagation Probe (P3) →", "Level-0 傳播機制（P3）→")}
+              </a>
+            </div>
+          </Panel>
         </>
       )}
     </>

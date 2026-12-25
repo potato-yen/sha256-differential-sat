@@ -66,7 +66,8 @@ The [experiment design](design/EXPERIMENT_DESIGN.md) specifies validation gates,
 - [x] (Optional) Run the follow-up batches on the formal host and report them apart from the formal results ([observation report](followups/round1/FOLLOWUP_OBSERVATION_REPORT.md); archives in [experiments/followups](experiments/followups/))
 - [x] Finalize the [Follow-up Round 2 plans](followups/round2/README.md) (master plan, P1 CaDiCaL, P2 ablation, P3 level-0 propagation) after independent review
 - [x] Implement and test the Round 2 tooling: the shared statistics module `scripts/stats_v2.py` (S0), the ablation plans and pre-specified family report (P2), the CaDiCaL runner, reports and fixed-input checks (P1), and the level-0 propagation check with its read-only Kissat probe (P3)
-- [ ] Run the Round 2 batches on the formal host and report them apart from the formal results: P1 CaDiCaL formal (900 runs) and Kissat bridge (200 runs), P2 ablation (1,200 runs), P3 stages 1-3
+- [x] Run the Round 2 batches on the formal host and report them apart from the formal results: P1 CaDiCaL formal (900 runs) and Kissat bridge (200 runs), P2 ablation (1,200 runs), P3 stages 1-3
+- [x] Integrate Follow-up Round 2 (P1 Cross-Solver Analysis, P2 Constraint Ablation, P3 Propagation Mechanism) into the bilingual static dashboard with offline `stats_v2` data generation, validation tests, and Playwright verification
 - [ ] Interpret results with reference to the underlying cryptographic and SAT-solving principles
 - [ ] Prepare the final research report
 

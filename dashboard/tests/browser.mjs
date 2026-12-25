@@ -43,18 +43,18 @@ try {
   );
   await followOverview.goto(url + "#followups");
   await followOverview
-    .getByRole("heading", { name: "Follow-up Trials", level: 1, exact: true })
+    .getByRole("heading", { name: "Follow-up Studies", level: 1, exact: true })
     .waitFor();
   await followOverview
     .getByRole("heading", {
-      name: "Exploratory measurements · All 4 batches",
+      name: "Follow-up measurements",
       level: 2,
       exact: true,
     })
     .waitFor();
   await followOverview
     .getByRole("heading", {
-      name: "Exploratory batches",
+      name: "Follow-up studies",
       level: 2,
       exact: true,
     })
@@ -66,14 +66,22 @@ try {
   );
   assert.deepEqual(
     overviewRequests
-      .filter((r) => r.includes("/data/followups/"))
-      .map((r) => r.split("/").at(-1))
+      .filter((r) => r.includes("/data/followups/") || r.includes("/data/round2/"))
+      .map((r) => r.split("/data/")[1])
       .sort(),
-    ["index.json"],
+    ["followups/index.json", "round2/index.json"],
   );
   assert.deepEqual(
     await followOverview.locator(".followup-tabs a").allTextContents(),
-    ["Overview", "W5 Holdout", "B Decomposition", "C Context", "C Random"],
+    [
+      "Overview",
+      "W5 Holdout",
+      "B Decomposition",
+      "C Context",
+      "C Random",
+      "Constraint Ablation",
+      "Propagation Mechanism",
+    ],
   );
   assert.equal(
     await followOverview
@@ -83,44 +91,62 @@ try {
   );
   const overviewPanel = followOverview
     .locator("article.followups section")
-    .first();
+    .filter({
+      has: followOverview.getByRole("heading", {
+        name: "Follow-up measurements",
+        level: 2,
+        exact: true,
+      }),
+    });
   assert.deepEqual(
-    await overviewPanel.locator(".stats strong").allTextContents(),
+    await overviewPanel.locator(".stats").first().locator("strong").allTextContents(),
     ["7,100", "6,038", "1,062", "64"],
+  );
+  assert.deepEqual(
+    await overviewPanel.locator(".stats").nth(1).locator("strong").allTextContents(),
+    ["1,200", "1,200", "4 / 4", "80"],
   );
   const expectedBatches = [
     {
-      plan: "w5-holdout",
       title: "W5 Holdout",
-      variants: "1 variant",
+      variants: "1 variant · R1",
       stats: ["100", "100", "0", "0"],
       href: "#followups?plan=w5-holdout",
     },
     {
-      plan: "b-decomposition",
       title: "B Decomposition",
-      variants: "10 variants",
+      variants: "10 variants · R1",
       stats: ["1,000", "995", "5", "12"],
       href: "#followups?plan=b-decomposition",
     },
     {
-      plan: "c-context",
       title: "C Context",
-      variants: "32 variants",
+      variants: "32 variants · R1",
       stats: ["3,200", "2,749", "451", "28"],
       href: "#followups?plan=c-context&bg=none",
     },
     {
-      plan: "c-random",
       title: "C Random",
-      variants: "28 variants",
+      variants: "28 variants · R1",
       stats: ["2,800", "2,194", "606", "24"],
       href: "#followups?plan=c-random&bg=none",
     },
+    {
+      title: "Constraint Ablation",
+      variants: "12 variants · R2",
+      stats: ["1,200", "1,200", "800 / 400", "301–400"],
+      href: "#followups?plan=ablation",
+    },
+    {
+      title: "Propagation Mechanism",
+      variants: "9 variants · Probe",
+      stats: ["3", "4 / 4", "9", "80"],
+      href: "#followups?plan=propagation",
+    },
   ];
-  assert.equal(await followOverview.locator(".followup-card").count(), 4);
+  assert.equal(await followOverview.locator(".followup-cards .followup-card").count(), 6);
   for (const [i, item] of expectedBatches.entries()) {
-    const card = followOverview.locator(".followup-card").nth(i);
+    const card = followOverview.locator(".followup-cards .followup-card").nth(i);
     assert.equal(await card.getAttribute("href"), item.href);
     assert.equal(await card.locator("h3").textContent(), item.title);
     assert.equal(
@@ -169,7 +195,7 @@ try {
     );
   };
   await follow.goto(url + "#followups?plan=c-context&bg=A%2BB");
-  await follow.getByRole("heading", { name: "Follow-up Trials" }).waitFor();
+  await follow.getByRole("heading", { name: "Follow-up Studies" }).waitFor();
   await follow.getByRole("heading", { name: "C Context · A+B" }).waitFor();
   await follow.getByRole("heading", { name: "Paired contrasts" }).waitFor();
   await assertBatchStats(
@@ -251,7 +277,7 @@ try {
     await follow.waitForURL(/#followups$/);
     await follow
       .getByRole("heading", {
-        name: "Exploratory measurements · All 4 batches",
+        name: "Follow-up measurements",
         level: 2,
         exact: true,
       })
@@ -406,7 +432,7 @@ try {
   await follow.waitForURL(/#followups$/);
   await follow
     .getByRole("heading", {
-      name: "Exploratory measurements · All 4 batches",
+      name: "Follow-up measurements",
       level: 2,
       exact: true,
     })
@@ -414,14 +440,14 @@ try {
 
   const legacy = "#differential?phase=pilot&config=010&seed=3";
   await follow.goto(url + legacy);
-  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.getByRole("link", { name: "Follow-up Studies", exact: true }).click();
   await follow.waitForURL(/#followups$/);
   await follow.goBack();
   assert(follow.url().endsWith(legacy));
-  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.getByRole("link", { name: "Follow-up Studies", exact: true }).click();
   await follow.waitForURL(/#followups$/);
   await follow
-    .locator(".followup-card")
+    .locator(".followup-cards .followup-card")
     .filter({
       has: follow.getByRole("heading", { name: "W5 Holdout", exact: true }),
     })
@@ -431,7 +457,7 @@ try {
   await follow.waitForURL(/#followups$/);
   await follow.goBack();
   assert(follow.url().endsWith(legacy));
-  await follow.getByRole("link", { name: "Exploratory", exact: true }).click();
+  await follow.getByRole("link", { name: "Follow-up Studies", exact: true }).click();
   await follow
     .getByRole("link", { name: "Differential Explorer", exact: true })
     .click();
@@ -473,11 +499,11 @@ try {
   for (const width of [1440, 390]) {
     await follow.setViewportSize({ width, height: 920 });
     for (const [theme, lang, heading] of [
-      ["dark", "en", "Follow-up Trials"],
-      ["light", "zh-Hant", "附加探索實驗"],
+      ["dark", "en", "Follow-up Studies"],
+      ["light", "zh-Hant", "補充延伸研究"],
     ]) {
       for (const [name, hash, enTitle, zhTitle] of [
-        ["overview", "#followups", "Exploratory batches", "探索批次"],
+        ["overview", "#followups", "Follow-up studies", "補充研究項目"],
         [
           "w5-holdout",
           "#followups?plan=w5-holdout",
@@ -525,8 +551,8 @@ try {
           })
           .waitFor();
         if (name === "overview") {
-          const cards = followupArticle.locator(".followup-card");
-          assert.equal(await cards.count(), 4);
+          const cards = followupArticle.locator(".followup-cards .followup-card");
+          assert.equal(await cards.count(), 6);
           const boxes = await cards.evaluateAll((nodes) =>
             nodes.map((node) => {
               const rect = node.getBoundingClientRect();
@@ -534,14 +560,17 @@ try {
             }),
           );
           if (width === 1440) {
-            assert(
-              boxes.every((box) => Math.abs(box.top - boxes[0].top) <= 2),
-              "Overview cards should align in 4 columns at 1440 px",
-            );
-            assert(
-              boxes.every((box, i) => i === 0 || box.left > boxes[i - 1].right),
-              "Overview cards should not overlap horizontally at 1440 px",
-            );
+            // 3 columns × 2 rows at 1440 px
+            for (const row of [boxes.slice(0, 3), boxes.slice(3, 6)]) {
+              assert(
+                row.every((box) => Math.abs(box.top - row[0].top) <= 2),
+                "Overview cards should align in 3 columns per row at 1440 px",
+              );
+              assert(
+                row.every((box, i) => i === 0 || box.left > row[i - 1].right),
+                "Overview cards should not overlap horizontally at 1440 px",
+              );
+            }
           } else {
             assert(
               boxes.every(
@@ -620,6 +649,155 @@ try {
   }
 
   await follow.close();
+
+  // Round 2: P1 Cross-Solver Analysis, P2 Constraint Ablation, P3 Propagation Mechanism
+  const r2 = await browser.newPage();
+  r2.setDefaultTimeout(7000);
+  r2.on("pageerror", (e) => errors.push(e.message));
+  r2.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("Failed to load resource"))
+      errors.push(m.text());
+  });
+  const r2Requests = [];
+  r2.on("request", (req) => r2Requests.push(req.url()));
+
+  // P1 Cross-Solver Formal & Pilot (lazy load + interactive checks)
+  await r2.goto(url + "#cross-solver");
+  await r2
+    .getByRole("heading", { name: "Cross-Solver Analysis", level: 1, exact: true })
+    .waitFor();
+  await r2.getByText(/Decision D5/).first().waitFor();
+  await r2.getByText("783 / 900").waitFor();
+  await r2.getByText("200 / 200", { exact: true }).waitFor();
+  assert(
+    !r2Requests.some((req) => /\/data\/(pilot|formal|followups)\//.test(req)),
+    "cross-solver should not fetch formal, pilot or round1 data",
+  );
+  assert.deepEqual(
+    r2Requests
+      .filter((req) => req.includes("/data/round2/"))
+      .map((req) => req.split("/data/")[1]),
+    ["round2/cross_solver.json"],
+  );
+  await r2.getByRole("button", { name: "RMST / Capped (300 s)", exact: true }).click();
+  await r2.getByRole("button", { name: "Scale-free ratio (sensitivity)", exact: true }).click();
+  await r2.getByRole("button", { name: "decisions", exact: true }).click();
+  const csExport = r2.locator("article .export").first();
+  for (const format of ["svg", "json"]) {
+    const pending = r2.waitForEvent("download");
+    await csExport.selectOption(format);
+    const file = await pending;
+    assert(file.suggestedFilename().startsWith("round2-cross-solver-formal-"));
+    assert(file.suggestedFilename().endsWith("." + format));
+  }
+  const successRateExport = r2.getByLabel(
+    "Export Success rate & timeouts · Base 8",
+    { exact: true },
+  );
+  const srDownload = r2.waitForEvent("download");
+  await successRateExport.selectOption("json");
+  const srFile = await srDownload;
+  assert(srFile.suggestedFilename().startsWith("round2-cross-solver-formal-success-rate-"));
+  const srPayload = JSON.parse(await readFile(await srFile.path(), "utf8"));
+  assert.deepEqual(
+    srPayload.data.map((series) => series.data),
+    [
+      [92, 0, 100, 100, 100, 100, 100, 100],
+      [83, 0, 100, 100, 100, 100, 100, 100],
+    ],
+  );
+  await r2.getByRole("button", { name: "Pilot (1–5)", exact: true }).click();
+  await r2.waitForURL(/#cross-solver\?phase=pilot$/);
+  await r2.getByText(/strictly separated from Formal/i).waitFor();
+  await r2.getByText("32 / 45").waitFor();
+
+  // P2 Constraint Ablation (B-background & A-background)
+  r2Requests.length = 0;
+  await r2.goto(url + "#followups?plan=ablation");
+  await r2.getByText(/4\.1 B-background Ablation/).waitFor();
+  await r2.getByText("PASSED", { exact: true }).waitFor();
+  await r2.getByText("B+C\\Cs9+Cs10").first().waitFor();
+  await r2.getByText("B+Cs4+Cs5+Cs6+Cs7+Cs8").first().waitFor();
+  assert.deepEqual(
+    r2Requests
+      .filter((req) => req.includes("/data/"))
+      .map((req) => req.split("/data/")[1]),
+    ["round2/ablation.json"],
+  );
+  await r2.getByRole("button", { name: "A-background (ablation-ac)", exact: true }).click();
+  await r2.waitForURL(/#followups\?plan=ablation&sub=ac$/);
+  await r2.getByText(/4\.2 A-background Ablation/).waitFor();
+  await r2.getByText("400 / 400", { exact: true }).waitFor();
+  await r2.getByText("+75.0 pp", { exact: true }).waitFor();
+  await r2.getByText("A+C\\Cs5").first().waitFor();
+
+  // P3 Propagation Mechanism
+  r2Requests.length = 0;
+  await r2.goto(url + "#followups?plan=propagation");
+  await r2.getByText(/5\.1 Level-0 Propagation Overview/).waitFor();
+  await r2.getByText("4 / 4", { exact: true }).waitFor();
+  await r2.getByText("Non-default diagnostic", { exact: true }).waitFor();
+  await r2.getByText("repr 6140 → fixed true").first().waitFor();
+  assert.equal(await r2.getByText("(repr 0)").count(), 0);
+  await r2.getByRole("button", { name: "M2.e8[31]", exact: true }).click();
+  assert.deepEqual(
+    r2Requests
+      .filter((req) => req.includes("/data/"))
+      .map((req) => req.split("/data/")[1]),
+    ["round2/propagation.json"],
+  );
+
+  // Round 2 responsive, bilingual & theme screenshots + overflow checks
+  for (const width of [1440, 390]) {
+    await r2.setViewportSize({ width, height: 920 });
+    for (const [theme, lang] of [
+      ["dark", "en"],
+      ["light", "zh-Hant"],
+    ]) {
+      for (const [slug, hash] of [
+        ["cross-solver", "#cross-solver"],
+        ["cross-solver-pilot", "#cross-solver?phase=pilot"],
+        ["ablation-bc", "#followups?plan=ablation"],
+        ["ablation-ac", "#followups?plan=ablation&sub=ac"],
+        ["propagation", "#followups?plan=propagation"],
+      ]) {
+        await r2.goto(url + hash);
+        const html = r2.locator("html");
+        if ((await html.getAttribute("lang")) !== lang)
+          await r2
+            .getByRole("button", {
+              name: lang === "en" ? "EN" : "繁中",
+              exact: true,
+            })
+            .click();
+        if ((await html.getAttribute("data-theme")) !== theme)
+          await r2.getByRole("button", { name: /^(Theme|主題)$/ }).click();
+        await r2.locator("article [role=img] svg").first().waitFor();
+        await r2.waitForTimeout(150);
+        assert(
+          await r2.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          `round2 ${slug} horizontal overflow at ${width}px (${theme})`,
+        );
+        if (width === 390)
+          assert.deepEqual(
+            await r2.evaluate(() =>
+              [...document.querySelectorAll("article [role=img]")]
+                .filter((e) => e.scrollWidth > e.parentElement.clientWidth + 1)
+                .map((e) => e.getAttribute("aria-label")),
+            ),
+            [],
+            `round2 ${slug} charts fit a 390 px phone`,
+          );
+        await r2.screenshot({
+          path: `screenshots/round2-${slug}-${theme}-${width}.png`,
+          fullPage: true,
+        });
+      }
+    }
+  }
+  await r2.close();
 
   // Desktop windows whose two-column cards are narrow (about 1150-1260 px)
   // must keep the desktop chart layout.

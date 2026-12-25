@@ -13,6 +13,9 @@ import {
   useApp,
   type Translate,
 } from "./shared";
+import { Ablation, type AblationSub } from "./ablation";
+import { Propagation } from "./propagation";
+import type { Round2Index } from "./round2_types";
 
 const planNames = {
   "w5-holdout": ["W5 Holdout", "W5 保留驗證"],
@@ -48,7 +51,10 @@ type Status = (typeof statuses)[number];
 type PathClass = (typeof pathClasses)[number];
 type Counts = Record<Status, number>;
 export type FollowupRoute =
-  { view: "overview" } | { view: "batch"; plan: Plan; background: Background };
+  | { view: "overview" }
+  | { view: "batch"; plan: Plan; background: Background }
+  | { view: "ablation"; sub: AblationSub }
+  | { view: "propagation" };
 
 function usesBackground(plan: Plan) {
   return plan === "c-context" || plan === "c-random";
@@ -60,6 +66,15 @@ export function followupRoute(hash: string): FollowupRoute | undefined {
   const params = new URLSearchParams(query);
   const rawPlan = params.get("plan");
   if (rawPlan === null) return overviewRoute;
+  if (rawPlan === "ablation") {
+    const rawSub = params.get("sub");
+    if (rawSub !== null && rawSub !== "bc" && rawSub !== "ac")
+      return overviewRoute;
+    return { view: "ablation", sub: rawSub === "ac" ? "ac" : "bc" };
+  }
+  if (rawPlan === "propagation") {
+    return { view: "propagation" };
+  }
   const plan = rawPlan as Plan;
   const background = (params.get("bg") ?? "none").replace(
     "A B",
@@ -76,6 +91,11 @@ export function followupRoute(hash: string): FollowupRoute | undefined {
 
 export function followupUrl(route: FollowupRoute) {
   if (route.view === "overview") return "#followups";
+  if (route.view === "ablation")
+    return route.sub === "ac"
+      ? "#followups?plan=ablation&sub=ac"
+      : "#followups?plan=ablation";
+  if (route.view === "propagation") return "#followups?plan=propagation";
   const params = new URLSearchParams({ plan: route.plan });
   if (usesBackground(route.plan)) params.set("bg", route.background);
   return "#followups?" + params.toString();
@@ -206,7 +226,7 @@ export function Followups({
     <>
       <nav
         className="followup-tabs"
-        aria-label={t("Follow-up batches", "探索批次")}
+        aria-label={t("Follow-up studies", "補充延伸研究")}
       >
         <a
           href={followupUrl(overviewRoute)}
@@ -229,17 +249,41 @@ export function Followups({
             {planLabel(name, t)}
           </a>
         ))}
+        <a
+          href={followupUrl({ view: "ablation", sub: "bc" })}
+          aria-current={route.view === "ablation" ? "page" : undefined}
+        >
+          {t("Constraint Ablation", "約束消融")}
+        </a>
+        <a
+          href={followupUrl({ view: "propagation" })}
+          aria-current={route.view === "propagation" ? "page" : undefined}
+        >
+          {t("Propagation Mechanism", "傳播機制")}
+        </a>
       </nav>
       {route.view === "overview" ? (
-        <Load<FollowupIndex> paths={["followups/index"]}>
-          {(index) => (
-            <>
-              <OverviewSummary index={index} />
-              <BatchOverviewCards index={index} />
-              <Sources />
-            </>
-          )}
+        <Load<FollowupIndex | Round2Index>
+          paths={["followups/index", "round2/index"]}
+        >
+          {(index, r2) =>
+            "plans" in index &&
+            "ablation" in r2 && (
+              <>
+                <OverviewSummary index={index} r2={r2} />
+                <StudyOverviewCards index={index} r2={r2} />
+                <Sources includeRound2 />
+              </>
+            )
+          }
         </Load>
+      ) : route.view === "ablation" ? (
+        <Ablation
+          sub={route.sub}
+          onSelectSub={(sub) => navigate({ view: "ablation", sub })}
+        />
+      ) : route.view === "propagation" ? (
+        <Propagation />
       ) : (
         <Load<FollowupIndex | FollowupBatch>
           paths={["followups/index", "followups/" + route.plan]}
@@ -340,44 +384,141 @@ function MeasurementStats({
   );
 }
 
-function OverviewSummary({ index }: { index: FollowupIndex }) {
+function OverviewSummary({
+  index,
+  r2,
+}: {
+  index: FollowupIndex;
+  r2: Round2Index;
+}) {
   const { t } = useApp();
   const { totals } = index;
   const { seeds, timeout_seconds, workers, solver_version, environment } =
     index.common;
+  const r2Stats: [string, string][] = [
+    [
+      t("Ablation runs (P2)", "消融試次（P2）"),
+      r2.ablation.total_runs.toLocaleString("en-US"),
+    ],
+    [
+      t("Ablation verified", "消融驗證成功"),
+      r2.ablation.total_successes.toLocaleString("en-US"),
+    ],
+    [
+      t("Probe tool gates (P3)", "探針工具閘門（P3）"),
+      `${r2.propagation.gates_passed} / ${r2.propagation.gates_total}`,
+    ],
+    [
+      t("Stage-3 probe runs", "Stage-3 探針試次"),
+      String(r2.propagation.stage3_runs),
+    ],
+  ];
   return (
-    <Panel
-      title={t(
-        "Exploratory measurements · All 4 batches",
-        "探索量測 · 全部 4 批",
-      )}
-    >
-      <MeasurementStats
-        runs={totals.runs}
-        successes={totals.successes}
-        timeouts={totals.statuses.TIMEOUT}
-        contrasts={totals.contrasts}
-      />
+    <Panel title={t("Follow-up measurements", "補充研究量測摘要")}>
+      <div className="stats-tier">
+        <small className="stats-tier-label">
+          {t(
+            `Round 1 · Exploratory (4 batches · seeds ${seeds[0]}–${seeds.at(-1)})`,
+            `第一輪 · 探索實驗（4 批次 · seeds ${seeds[0]}–${seeds.at(-1)}）`,
+          )}
+        </small>
+        <MeasurementStats
+          runs={totals.runs}
+          successes={totals.successes}
+          timeouts={totals.statuses.TIMEOUT}
+          contrasts={totals.contrasts}
+        />
+      </div>
+      <div className="stats-tier">
+        <small className="stats-tier-label">
+          {t(
+            `Round 2 · Pre-specified Ablation (seeds ${r2.ablation.seeds[0]}–${r2.ablation.seeds.at(-1)}) & Mechanism Probe (not pooled with Round 1)`,
+            `第二輪 · 預先指定消融（seeds ${r2.ablation.seeds[0]}–${r2.ablation.seeds.at(-1)}）與機制探針（不與第一輪混加）`,
+          )}
+        </small>
+        <div className="stats">
+          {r2Stats.map(([label, value]) => (
+            <div key={label}>
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
       <p>
         {t(
-          "Totals count trial runs across all four exploratory batches, including repeated variants and seeds. Comparisons use the same seeds and baseline within each batch. Verified on-time collisions use solver time for PAR2; all other runs cost twice the timeout.",
-          "總量按四個探索批次的執行次數合計，包含重複執行的變體與種子。各比較採同批相同種子與基準。PAR2 對限時驗證成功採求解秒數，其餘按時限的兩倍計算。",
+          "Round 1 totals count exploratory trial runs across four batches; Round 2 ablation runs (ablation-bc, ablation-ac) use pre-specified Holm-corrected families; Propagation Mechanism (P3) is a read-only level-0 probe whose runs are never pooled with runtime benchmarks.",
+          "第一輪計數涵蓋四個探索批次；第二輪消融實驗（ablation-bc、ablation-ac）採預先指定家族與 Holm 校正；傳播機制（P3）為唯讀 level-0 探針，不與效能實驗試次混計。",
         )}
       </p>
       <p>
-        Seeds {seeds[0]}–{seeds.at(-1)} · {timeout_seconds} s · {workers}{" "}
-        {t("workers", "個工作程序")} · Kissat {solver_version} ·{" "}
-        {environment.cpu} · {environment.os}
+        {timeout_seconds} s · {workers} {t("workers", "個工作程序")} · Kissat{" "}
+        {solver_version} · {environment.cpu} · {environment.os}
       </p>
     </Panel>
   );
 }
 
-function BatchOverviewCards({ index }: { index: FollowupIndex }) {
+function StudyOverviewCards({
+  index,
+  r2,
+}: {
+  index: FollowupIndex;
+  r2: Round2Index;
+}) {
   const { t } = useApp();
+  const r2Cards = [
+    {
+      key: "ablation",
+      href: followupUrl({ view: "ablation", sub: "bc" }),
+      title: t("Constraint Ablation", "約束消融"),
+      tag: t("12 variants · R2", "12 個變體 · R2"),
+      description: t(
+        "Pre-specified B-background (Cs9, Cs10) and A-background (Cs5) ablations on new seeds 301–400.",
+        "在全新種子 301–400 進行預先指定的 B 背景（Cs9、Cs10）與 A 背景（Cs5）約束消融。",
+      ),
+      metrics: [
+        [t("Trials", "試次"), r2.ablation.total_runs.toLocaleString("en-US")],
+        [
+          t("Verified", "驗證成功"),
+          r2.ablation.total_successes.toLocaleString("en-US"),
+        ],
+        [
+          t("B / A batches", "B / A 批次"),
+          `${r2.ablation.bc.runs} / ${r2.ablation.ac.runs}`,
+        ],
+        [t("Seeds", "種子"), "301–400"],
+      ] as [string, string][],
+      action: t("Open study →", "進入研究 →"),
+    },
+    {
+      key: "propagation",
+      href: followupUrl({ view: "propagation" }),
+      title: t("Propagation Mechanism", "傳播機制"),
+      tag: t("9 variants · Probe", "9 個變體 · 探針"),
+      description: t(
+        "Read-only Kissat probe observing Pure BCP, preprocessing (+ complete sweeping) and 20-seed search.",
+        "唯讀 Kissat 探針觀測 Pure BCP、初始預處理（含無上限 sweeping）與 20 seeds 搜尋事件。",
+      ),
+      metrics: [
+        [t("Stages", "推理階段"), String(r2.propagation.stages)],
+        [
+          t("Tool gates", "工具閘門"),
+          `${r2.propagation.gates_passed} / ${r2.propagation.gates_total}`,
+        ],
+        [t("Variants", "受測變體"), String(r2.propagation.variants_count)],
+        [
+          t("Stage-3 probes", "Stage-3 探針"),
+          String(r2.propagation.stage3_runs),
+        ],
+      ] as [string, string][],
+      action: t("Open study →", "進入研究 →"),
+    },
+  ];
+
   return (
     <div className="followup-group">
-      <h2>{t("Exploratory batches", "探索批次")}</h2>
+      <h2>{t("Follow-up studies", "補充研究項目")}</h2>
       <div className="followup-cards">
         {index.plans.map((item) => {
           const title = planLabel(item.plan, t);
@@ -385,11 +526,14 @@ function BatchOverviewCards({ index }: { index: FollowupIndex }) {
             planDescriptions[item.plan][0],
             planDescriptions[item.plan][1],
           );
-          const metrics: [string, number][] = [
-            [t("Trials", "試次"), item.runs],
-            [t("Verified", "驗證成功"), item.successes],
-            [t("Timeouts", "逾時"), item.timeouts],
-            [t("Contrasts", "配對比較"), item.contrasts_count],
+          const metrics: [string, string][] = [
+            [t("Trials", "試次"), item.runs.toLocaleString("en-US")],
+            [t("Verified", "驗證成功"), item.successes.toLocaleString("en-US")],
+            [t("Timeouts", "逾時"), item.timeouts.toLocaleString("en-US")],
+            [
+              t("Contrasts", "配對比較"),
+              item.contrasts_count.toLocaleString("en-US"),
+            ],
           ];
           return (
             <a
@@ -405,8 +549,8 @@ function BatchOverviewCards({ index }: { index: FollowupIndex }) {
                 <h3>{title}</h3>
                 <span className="followup-card-variants">
                   {t(
-                    `${item.variants_count} ${item.variants_count === 1 ? "variant" : "variants"}`,
-                    `${item.variants_count} 個變體`,
+                    `${item.variants_count} ${item.variants_count === 1 ? "variant" : "variants"} · R1`,
+                    `${item.variants_count} 個變體 · R1`,
                   )}
                 </span>
               </div>
@@ -415,7 +559,7 @@ function BatchOverviewCards({ index }: { index: FollowupIndex }) {
                 {metrics.map(([label, value]) => (
                   <div key={label}>
                     <small>{label}</small>
-                    <strong>{value.toLocaleString("en-US")}</strong>
+                    <strong>{value}</strong>
                   </div>
                 ))}
               </div>
@@ -425,6 +569,24 @@ function BatchOverviewCards({ index }: { index: FollowupIndex }) {
             </a>
           );
         })}
+        {r2Cards.map((card) => (
+          <a key={card.key} className="followup-card" href={card.href}>
+            <div className="between">
+              <h3>{card.title}</h3>
+              <span className="followup-card-variants">{card.tag}</span>
+            </div>
+            <p>{card.description}</p>
+            <div className="followup-card-stats">
+              {card.metrics.map(([label, value]) => (
+                <div key={label}>
+                  <small>{label}</small>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            <span className="followup-card-action">{card.action}</span>
+          </a>
+        ))}
       </div>
     </div>
   );
@@ -466,7 +628,7 @@ function BatchSummary({
   );
 }
 
-function Sources() {
+function Sources({ includeRound2 = false }: { includeRound2?: boolean }) {
   const { t } = useApp();
   return (
     <Panel title={t("Sources", "資料來源")}>
@@ -478,6 +640,46 @@ function Sources() {
             </a>
           </li>
         ))}
+        {includeRound2 && (
+          <>
+            <li>
+              <a
+                href={
+                  sourceRoot + "experiments/followups-v2/ablation-bc/report.md"
+                }
+              >
+                {t("ablation-bc report (P2)", "ablation-bc 報表（P2）")}
+              </a>
+            </li>
+            <li>
+              <a
+                href={
+                  sourceRoot + "experiments/followups-v2/ablation-ac/report.md"
+                }
+              >
+                {t("ablation-ac report (P2)", "ablation-ac 報表（P2）")}
+              </a>
+            </li>
+            <li>
+              <a
+                href={
+                  sourceRoot +
+                  "experiments/followups-v2/level0-propagation/report.md"
+                }
+              >
+                {t(
+                  "Level-0 propagation report (P3)",
+                  "Level-0 傳播機制報表（P3）",
+                )}
+              </a>
+            </li>
+            <li>
+              <a href={sourceRoot + "followups/round2/README.md"}>
+                {t("Round 2 study plans (P1–P3)", "第二輪研究計畫（P1–P3）")}
+              </a>
+            </li>
+          </>
+        )}
         <li>
           <a
             href={

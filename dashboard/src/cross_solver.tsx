@@ -229,6 +229,16 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
   const cadRedToFull = formal.families.p1_b_cadical.par2[1]; // B+Cs9+Cs10 -> B+C
   const kisRed = formal.families.p1_b_kissat_bridge.par2[0]; // B -> B+Cs9+Cs10 (Bridge batch)
   const crossRed = formal.families.p1_d.par2.find((x) => x.key === "Cs9+10")!;
+  // Improvement / regression colour follows the sign, as the pre-specified
+  // labels do; a cross-solver effect difference is neither, so it stays neutral.
+  const effectTone = (label: string) =>
+    label === "−" ? "ok" : label === "+" ? "error" : "muted";
+  // D5 marks how many arms of a contrast ran one identical search for every seed.
+  const d5Arms = (...arms: string[]) =>
+    arms.filter((k) => formal.cadical[k].seed_sensitivity.is_deterministic).length;
+  const d5Suffix = (count: number) => (count ? ` (D5×${count})` : "");
+  const behaviorTimeout = meta.cadical_formal.timeout_seconds;
+  const behaviorRuns = seedsPerConfig ?? formal.cadical[order9[0]].n;
 
   const fieldLabel = (f: "conflicts" | "decisions" | "propagations") =>
     t(
@@ -265,7 +275,7 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           </div>
           <div>
             <small>{t("Shared settings", "共同設定")}</small>
-            <strong>300 s</strong>
+            <strong>{meta.cadical_formal.timeout_seconds} s</strong>
           </div>
         </div>
         <p>
@@ -364,10 +374,13 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
                 const c = formal.cadical[name];
                 return (
                   `<strong>${variantLabel(k)}</strong><br>` +
-                  `Kissat 4.0.4: PAR2 ${fmt(k.par2_seconds)} s · RMST ${fmt(k.rmst_seconds)} s (${k.successes}/100)<br>` +
-                  `CaDiCaL 2.2.1: PAR2 ${fmt(c.par2_seconds)} s · RMST ${fmt(c.rmst_seconds)} s (${c.successes}/100)` +
+                  `Kissat 4.0.4: PAR2 ${fmt(k.par2_seconds)} s · RMST ${fmt(k.rmst_seconds)} s (${k.successes}/${k.n})<br>` +
+                  `CaDiCaL 2.2.1: PAR2 ${fmt(c.par2_seconds)} s · RMST ${fmt(c.rmst_seconds)} s (${c.successes}/${c.n})` +
                   (c.seed_sensitivity.is_deterministic
-                    ? `<br><em>${t("CaDiCaL D5: 1 distinct trajectory repeated 100×", "CaDiCaL D5：1 條軌跡重複 100 次")}</em>`
+                    ? `<br><em>${t(
+                        `CaDiCaL D5: 1 distinct trajectory repeated ${c.seed_sensitivity.runs}×`,
+                        `CaDiCaL D5：1 條軌跡重複 ${c.seed_sensitivity.runs} 次`,
+                      )}</em>`
                     : "")
                 );
               },
@@ -954,28 +967,32 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
               label: "Kissat Bridge · B → B+Cs9+Cs10",
               mean: kisRed.mean,
               ci95: kisRed.ci95,
-              tone: "ok",
+              tone: effectTone(kisRed.label),
               detail: `${signed(kisRed.mean)} s [${signed(kisRed.ci95[0])}, ${signed(kisRed.ci95[1])}] · ${signedPct(kisRed.rel_delta)} · Holm p = ${fmtP(kisRed.p_adj_primary)}`,
             },
             {
-              label: "CaDiCaL · B → B+Cs9+Cs10 (D5×1)",
+              label: `CaDiCaL · B → B+Cs9+Cs10${d5Suffix(d5Arms("B", "B+Cs9+Cs10"))}`,
               mean: cadRed.mean,
               ci95: cadRed.ci95,
-              tone: "ok",
+              tone: effectTone(cadRed.label),
               detail: `${signed(cadRed.mean)} s [${signed(cadRed.ci95[0])}, ${signed(cadRed.ci95[1])}] · ${signedPct(cadRed.rel_delta)} · Holm p = ${fmtP(cadRed.p_adj_primary)}`,
             },
             {
-              label: "CaDiCaL · B+Cs9+Cs10 → B+C (D5×2)",
+              label: `CaDiCaL · B+Cs9+Cs10 → B+C${d5Suffix(d5Arms("B+Cs9+Cs10", "B+C"))}`,
               mean: cadRedToFull.mean,
               ci95: cadRedToFull.ci95,
               tone: "accent",
-              detail: `${signed(cadRedToFull.mean)} s [${signed(cadRedToFull.ci95[0])}, ${signed(cadRedToFull.ci95[1])}] · ${signedPct(cadRedToFull.rel_delta)} · ${t("Both arms deterministic (D5)", "雙側皆確定性軌跡（D5）")}`,
+              detail: `${signed(cadRedToFull.mean)} s [${signed(cadRedToFull.ci95[0])}, ${signed(cadRedToFull.ci95[1])}] · ${signedPct(cadRedToFull.rel_delta)} · ${
+                d5Arms("B+Cs9+Cs10", "B+C") === 2
+                  ? t("Both arms deterministic (D5)", "雙側皆確定性軌跡（D5）")
+                  : t("One deterministic arm (D5)", "單側為確定性軌跡（D5）")
+              }`,
             },
             {
               label: "Solver × (B → B+Cs9+Cs10)",
               mean: crossRed.diff,
               ci95: crossRed.ci95,
-              tone: "ok",
+              tone: "accent",
               detail: `CaDiCaL − Kissat: ${signed(crossRed.diff)} s [${signed(crossRed.ci95[0])}, ${signed(crossRed.ci95[1])}] · Holm p = ${fmtP(crossRed.p_adj)} · ${t("Ratio Δ", "比值差")} ${signed(crossRed.ratio_diff ?? 0)}`,
             },
           ]}
@@ -1166,8 +1183,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           }
           note={
             t(
-              "Pooled median across all 100 runs per configuration. TIMEOUT counts are censored at 300 s and do not measure intrinsic difficulty. Kissat B+Cs9+Cs10 is from the Bridge batch.",
-              "各配置全部 100 次執行的彙總中位數。TIMEOUT 計數於 300 秒截尾，不可解讀為問題固有難度。Kissat 的 B+Cs9+Cs10 取自 Bridge 批次。",
+              `Pooled median across all ${behaviorRuns} runs per configuration. TIMEOUT counts are censored at ${behaviorTimeout} s and do not measure intrinsic difficulty. Kissat B+Cs9+Cs10 is from the Bridge batch.`,
+              `各配置全部 ${behaviorRuns} 次執行的彙總中位數。TIMEOUT 計數於 ${behaviorTimeout} 秒截尾，不可解讀為問題固有難度。Kissat 的 B+Cs9+Cs10 取自 Bridge 批次。`,
             ) + (behaviorLog ? " · log₁₀" : "")
           }
           exportMeta={exportMeta("formal", `behavior-${behaviorField}`)}
@@ -1216,8 +1233,8 @@ function CrossSolverFormal({ data }: { data: CrossSolverData }) {
           "種子敏感度與資源監測摘要（Formal）",
         )}
         note={t(
-          "TIMEOUT counters are censored at 300 s and do not bound rerun difficulty. Peak RSS is a resource monitor only (CaDiCaL stdout MB vs Kissat process RSS). Individual runs are never paired by seed number across solvers.",
-          "TIMEOUT 計數於 300 秒停止時截尾，不代表重跑難度下界。Peak RSS 僅為資源監測指標（CaDiCaL 標準輸出 MB vs Kissat 程序 RSS）。不跨求解器比較相同 seed 編號的個別試次。",
+          `TIMEOUT counters are censored at ${behaviorTimeout} s and do not bound rerun difficulty. Peak RSS is a resource monitor only (CaDiCaL stdout MB vs Kissat process RSS). Individual runs are never paired by seed number across solvers.`,
+          `TIMEOUT 計數於 ${behaviorTimeout} 秒停止時截尾，不代表重跑難度下界。Peak RSS 僅為資源監測指標（CaDiCaL 標準輸出 MB vs Kissat 程序 RSS）。不跨求解器比較相同 seed 編號的個別試次。`,
         )}
       >
         <Table
@@ -1299,6 +1316,7 @@ function CrossSolverPilot({ data }: { data: CrossSolverData }) {
   const cadicalColor = css("ok");
   const cadWins = order9.reduce((a, k) => a + pilot.cadical[k].successes, 0);
   const kisWins = order8.reduce((a, k) => a + pilot.kissat[k].successes, 0);
+  const pilotSeeds = meta.cadical_pilot.seeds;
   const cadPilotRuns = order9.reduce((a, k) => a + pilot.cadical[k].n, 0);
   const kisPilotRuns = order8.reduce((a, k) => a + pilot.kissat[k].n, 0);
   return (
@@ -1334,11 +1352,13 @@ function CrossSolverPilot({ data }: { data: CrossSolverData }) {
           </div>
           <div>
             <small>{t("Seeds", "種子範圍")}</small>
-            <strong>1–5</strong>
+            <strong>
+              {pilotSeeds[0]}–{pilotSeeds.at(-1)}
+            </strong>
           </div>
           <div>
             <small>{t("Time limit", "時間上限")}</small>
-            <strong>60 s</strong>
+            <strong>{meta.cadical_pilot.timeout_seconds} s</strong>
           </div>
         </div>
         <p>

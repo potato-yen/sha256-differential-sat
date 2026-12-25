@@ -269,7 +269,7 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
                       `<strong>${v.short_name}</strong><br>` +
                       `<code>${v.full_name}</code><br>` +
                       `PAR2: ${fmt(v.par2_seconds)} s · ${t("Median", "中位數")}: ${fmtOrDash(v.median_seconds)} s<br>` +
-                      `${t("Median conflicts", "衝突中位")}: ${compactNum(v.median_conflicts)} · ΔW4,5,7=0: ${v.w457_zero_count}/100`
+                      `${t("Median conflicts", "衝突中位")}: ${compactNum(v.median_conflicts)} · ΔW4,5,7=0: ${v.w457_zero_count}/${v.n}`
                     );
                   },
                 },
@@ -394,7 +394,9 @@ function AblationBC({ data }: { data: AblationData["ablation_bc"] }) {
                 <td>{fmt(v.par2_seconds)}</td>
                 <td>{fmtOrDash(v.median_seconds)}</td>
                 <td>{compactNum(v.median_conflicts)}</td>
-                <td>{v.w457_zero_count}/100</td>
+                <td>
+                  {v.w457_zero_count}/{v.n}
+                </td>
                 <td>
                   {v.deviations.W6 ?? 0} / {v.deviations.W8 ?? 0}
                 </td>
@@ -455,6 +457,9 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
   const totalRuns = variants.reduce((a, v) => a + v.n, 0);
   const totalWins = variants.reduce((a, v) => a + v.successes, 0);
   const a2Path = pathFull.find((x) => x.id === "a2");
+  // Every variant of a batch runs the same seed set, so one variant's n is the
+  // batch's seeds per variant; the axis must not assume it is 100.
+  const seedsPerVariant = variants[0].n;
 
   return (
     <>
@@ -467,7 +472,9 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
         <div className="stats">
           <div>
             <small>{t("Variants × seeds", "變體 × 種子")}</small>
-            <strong>4 × 100</strong>
+            <strong>
+              {variants.length} × {seedsPerVariant}
+            </strong>
           </div>
           <div>
             <small>{t("Verified on time", "時限內驗證成功")}</small>
@@ -519,7 +526,13 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
           option={{
             grid: { top: 44, bottom: 52, left: 56, right: 20 },
             xAxis: cat(labels),
-            yAxis: { ...axis(t("Collisions (of 100)", "碰撞數（共 100）")), min: 0, max: 100 },
+            yAxis: {
+              ...axis(
+                t(`Collisions (of ${seedsPerVariant})`, `碰撞數（共 ${seedsPerVariant}）`),
+              ),
+              min: 0,
+              max: seedsPerVariant,
+            },
             tooltip: { trigger: "axis" },
             series: [
               {
@@ -642,7 +655,9 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
                     {hasOther ? "✓" : "—"}
                   </span>
                 </td>
-                <td>{v.full_table1}/100</td>
+                <td>
+                  {v.full_table1}/{v.n}
+                </td>
                 <td>
                   {v.deviations.e4 ?? 0} / {v.deviations.f5 ?? 0} /{" "}
                   {v.deviations.g6 ?? 0} / {v.deviations.h7 ?? 0}
@@ -671,7 +686,7 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
             t("Counterexamples (per variant)", "反例（每變體）"),
           ]}
         >
-          {w5Entries.flatMap(([label, rule]) => {
+          {w5Entries.flatMap(([label, rule], entryIndex) => {
             // The filter keeps a non-empty "other" class, so every class label
             // it can yield needs its own name here.
             const classes = rule.classes.filter(
@@ -694,7 +709,14 @@ function AblationAC({ data }: { data: AblationData["ablation_ac"] }) {
                     class: printed once per variant so the rows cannot be summed
                     into a double count. */}
                 {index === 0 ? (
-                  <td rowSpan={classes.length}>
+                  <td
+                    rowSpan={classes.length}
+                    className={
+                      entryIndex === w5Entries.length - 1
+                        ? "spans-last-row"
+                        : undefined
+                    }
+                  >
                     {rule.pass_but_deviate + rule.fail_but_conform}
                   </td>
                 ) : null}

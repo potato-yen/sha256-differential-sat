@@ -287,6 +287,11 @@ th {
 tr:last-child td {
   border: 0;
 }
+/* A cell that spans into the last row ends at the table's bottom edge as well,
+   where tr:last-child cannot reach it. */
+td.spans-last-row {
+  border-bottom: 0;
+}
 .tag {
   display: inline-flex;
   color: var(--text);

@@ -118,8 +118,14 @@ export function Propagation() {
         const s3B = stage3.by_variant["B"] ?? stage3.by_variant[s3Variants[0]];
         const s3E8 = s3B.distinct_pairs["e8[31]"];
         const s3E9 = s3B.distinct_pairs["e9[31]"];
-        const e8Repr = s3E8.per_seed[0]?.repr_var ?? 6140;
-        const e9Repr = s3E9.per_seed[0]?.repr_var ?? 6709;
+        // repr_var is 0 unless the probe eliminated the M2 literal into an M1
+        // representative, so take the first seed that really has one; a variant
+        // that fixes both targets directly has none to name.
+        const sharedRepr = (pair: { per_seed: { shared_repr: boolean; repr_var: number }[] }) =>
+          pair.per_seed.find((s) => s.shared_repr && s.repr_var > 0)?.repr_var ?? null;
+        const reprLabel = (value: number | null) => (value === null ? "—" : String(value));
+        const e8Repr = sharedRepr(s3E8);
+        const e9Repr = sharedRepr(s3E9);
         const stageSummaryRows = [
           {
             stage: t("Stage 1 · Pure BCP", "Stage 1 · 純單元傳播 (BCP)"),
@@ -141,8 +147,8 @@ export function Propagation() {
             diagnostic: false,
             states: coreTargets.map((tgt) => stage2.default["B"].core_states[tgt]),
             note: t(
-              `units=${stage2.default["B"].counters.units}, substituted=${stage2.default["B"].counters.substituted}, sweep_units=0. M2 literals merge into M1 representatives (${e8Repr}, ${e9Repr}), still unfixed.`,
-              `units=${stage2.default["B"].counters.units}、substituted=${stage2.default["B"].counters.substituted}、sweep_units=0。M2 變數已合併至 M1 代表元（${e8Repr}、${e9Repr}），但代表元本身仍未固定。`,
+              `units=${stage2.default["B"].counters.units}, substituted=${stage2.default["B"].counters.substituted}, sweep_units=0. M2 literals merge into M1 representatives (${reprLabel(e8Repr)}, ${reprLabel(e9Repr)}), still unfixed.`,
+              `units=${stage2.default["B"].counters.units}、substituted=${stage2.default["B"].counters.substituted}、sweep_units=0。M2 變數已合併至 M1 代表元（${reprLabel(e8Repr)}、${reprLabel(e9Repr)}），但代表元本身仍未固定。`,
             ),
           },
           {
@@ -153,8 +159,8 @@ export function Propagation() {
               (tgt) => stage2.configurations["B"]["sweepcomplete"].core_states[tgt],
             ),
             note: t(
-              `sweep_units jumps from 0 → ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}; all 4 core targets become fixed_true (M2 via repr ${e8Repr}/${e9Repr}).`,
-              `sweep_units 由 0 增至 ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}；全部 4 個核心目標皆固定為 1（M2 經由代表元 ${e8Repr}/${e9Repr} 解析為固定為 1）。`,
+              `sweep_units jumps from 0 → ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}; all 4 core targets become fixed_true (M2 via repr ${reprLabel(e8Repr)}/${reprLabel(e9Repr)}).`,
+              `sweep_units 由 0 增至 ${stage2.configurations["B"]["sweepcomplete"].counters.sweep_units}；全部 4 個核心目標皆固定為 1（M2 經由代表元 ${reprLabel(e8Repr)}/${reprLabel(e9Repr)} 解析為固定為 1）。`,
             ),
           },
           {
@@ -328,7 +334,7 @@ export function Propagation() {
                         </td>
                         <td>
                           <span className="badge badge-repr">
-                            repr {e8Repr} · {s3E8.fixed_seeds}/{s3E8.total_seeds}
+                            repr {reprLabel(e8Repr)} · {s3E8.fixed_seeds}/{s3E8.total_seeds}
                           </span>
                         </td>
                         <td>
@@ -340,7 +346,7 @@ export function Propagation() {
                         </td>
                         <td>
                           <span className="badge badge-repr">
-                            repr {e9Repr} · {s3E9.fixed_seeds}/{s3E9.total_seeds}
+                            repr {reprLabel(e9Repr)} · {s3E9.fixed_seeds}/{s3E9.total_seeds}
                           </span>
                         </td>
                       </>
@@ -842,8 +848,8 @@ export function Propagation() {
                       t("Seed", "種子"),
                       t("Status", "狀態"),
                       t("Total conflicts", "總衝突數"),
-                      "e8[31] (repr 6140)",
-                      "e9[31] (repr 6709)",
+                      `e8[31] (repr ${reprLabel(sharedRepr(currentS3.distinct_pairs["e8[31]"]))})`,
+                      `e9[31] (repr ${reprLabel(sharedRepr(currentS3.distinct_pairs["e9[31]"]))})`,
                       t("Final M1.e8 / M2.e8", "最終 M1.e8 / M2.e8"),
                       t("Final M1.e9 / M2.e9", "最終 M1.e9 / M2.e9"),
                     ]}
